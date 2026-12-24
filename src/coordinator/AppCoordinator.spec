@@ -13,7 +13,7 @@ Class of IAppCoordinator is AppCoordinator{
 		['base', 'wardrobe', [ToastKind, TreeNode]],
 		['specLangSpectate', 'model', [ProcessGridRow, ProcessSnapshot]],
 		['specLangSpectate', 'coordinator', 'interfaces', [IAppCoordinator, IProcessProvider, ISettingsStore]],
-		['specLangSpectate', 'util', [MonitorTab, ProcessFilter, ProcessTreeBuilder, RefreshRate]]
+		['specLangSpectate', 'util', [MonitorTab, ProcessFilter, ProcessMatcher, ProcessTreeBuilder, RefreshRate]]
 	];
 
 	local [String] is titles: [
@@ -41,6 +41,7 @@ Class of IAppCoordinator is AppCoordinator{
 	local TextEmitter is processSummaryEm: (initial: '');
 	local StringListEmitter is processFilterOptionsEm: (initial: filterLabels);
 	local IntEmitter is processFilterIndexEm: (initial: 1);
+	local TextEmitter is searchQueryEm: (initial: '');
 	local Map[String, Boolean] is collapsedIds: Map();
 	local Map[String, Int] is prevCpuUsByPid: Map();
 	local Map[String, Int] is lastCpuTenthsByPid: Map();
@@ -222,13 +223,15 @@ Class of IAppCoordinator is AppCoordinator{
 
 	local Function is emitFiltered(){
 		local Boolean is showAll: processFilterIndexEm:current() == 1 || currentUser:length() == 0;
+		local String is query: searchQueryEm:current();
 		local Array of ProcessInfo is filteredProcs: Array();
 		local Int is totalCpuTenths: 0;
 		local Int is totalMemKb: 0;
 		local [ProcessGridRow] is gridRows: [];
 		times lastSnap:procs:length() { (Int is i)
 			local ProcessInfo is p: lastSnap:procs:get(index: i);
-			if { showAll || p:user == currentUser } then {
+			local Boolean is scopeOk: showAll || p:user == currentUser;
+			if { scopeOk && ProcessMatcher:matches(proc: p, query: query) } then {
 				filteredProcs:add(item: p);
 				local String is pidKey: p:pid as String;
 				local Int is curMemKb: lastSnap:memKb:get(index: i, default: 0);
@@ -303,6 +306,8 @@ Class of IAppCoordinator is AppCoordinator{
 
 	replace Function of IntEmitter is processFilterIndex(){ processFilterIndexEm }
 
+	replace Function of TextEmitter is searchQuery(){ searchQueryEm }
+
 	replace Function of BoolEmitter is aboutOpen(){ aboutOpenEm }
 
 	replace Function of ListEmitter of TreeNode is processTreeRoots(){ procTreeRootsEm }
@@ -364,6 +369,12 @@ Class of IAppCoordinator is AppCoordinator{
 	replace Function is onProcessFilterChange(Int is idx){
 		if { idx < 0 || idx >= filterLabels:length() } then { return; }
 		processFilterIndexEm:emit(value: idx);
+		emitFiltered();
+	}
+
+	replace Function is onSearchQueryChange(String is query){
+		if { searchQueryEm:current() == query } then { return; }
+		searchQueryEm:emit(value: query);
 		emitFiltered();
 	}
 

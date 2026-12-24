@@ -11,7 +11,7 @@ Class of SuitView is AppView{
 		['base', 'suit', ISuitDialog],
 		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row, ZStack]],
 		['base', 'scrap', Button],
-		['base', 'stitch', [Bar, Clickable, ImageSvg, Label, Panel, SelectDropdown, SuitView, TabContainer]],
+		['base', 'stitch', [Bar, Clickable, ImageSvg, Label, Panel, SelectDropdown, SuitView, TabContainer, TextInput]],
 		['base', 'sys', ProcessAction],
 		['base', 'wardrobe', [AboutDialog, TableView, Toast, TreeNode, TreeView]],
 		['specLangSpectate', 'coordinator', 'interfaces', IAppCoordinator],
@@ -104,6 +104,17 @@ Class of SuitView is AppView{
 				) as Node,
 				Label(text: coord:processSummary()) as Node
 			]),
+			rightWidgets: Array([
+				TextInput(
+					text: coord:searchQuery(),
+					placeholder: 'Filter...',
+					clearable: true,
+					minWidthPt: 130.0,
+					heightPt: 18.0,
+					tooltip: 'Filter processes by name, PID, or user (fuzzy)',
+					onChange: coord:onSearchQueryChange
+				) as Node
+			]),
 			drawTopBorder: true,
 			drawBottomBorder: false
 		)
@@ -125,7 +136,7 @@ Class of SuitView is AppView{
 			));
 		}
 		return Bar(
-			leftWidgets: btns,
+			centerWidgets: btns,
 			drawTopBorder: true,
 			drawBottomBorder: false
 		);

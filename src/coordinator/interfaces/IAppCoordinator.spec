@@ -52,6 +52,9 @@ Interface is IAppCoordinator{
 	## Emits the selected index in [processFilterOptions].
 	Function of IntEmitter is processFilterIndex();
 
+	## Emits the current as-you-type process search query.
+	Function of TextEmitter is searchQuery();
+
 	## Emits whether the About dialog is open.
 	Function of BoolEmitter is aboutOpen();
 
@@ -99,6 +102,9 @@ Interface is IAppCoordinator{
 
 	## Handles process filter dropdown changes to [idx].
 	Function is onProcessFilterChange(Int is idx);
+
+	## Updates the as-you-type process search query to [query].
+	Function is onSearchQueryChange(String is query);
 
 	## Tracks expanded/collapsed state when [node] is toggled in the Process Tree.
 	Function is onTreeNodeToggle(TreeNode is node);

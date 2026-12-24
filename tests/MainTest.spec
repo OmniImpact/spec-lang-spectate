@@ -26,7 +26,7 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualString('Process Tree', titles:get(index: 0, default: ''));
 		Assert:areEqualString('Process Grid', titles:get(index: 1, default: ''));
 		Assert:areEqualString('Activity Monitor', titles:get(index: 2, default: ''));
-		Assert:areEqualString('Disc Status', titles:get(index: 3, default: ''));
+		Assert:areEqualString('Disk Status', titles:get(index: 3, default: ''));
 		Assert:areEqualInt(0, coord:selectedTab():current());
 		Assert:areEqualString('Process Tree', coord:statusText():current());
 		coord:onTabChange(idx: 2);
@@ -260,6 +260,40 @@ Class of SpecUnitTest is MainTest{
 		# Selected process exits: selection clears on next snapshot.
 		coord:applySnapshot(snap: ProcessSnapshot(procs: Array([procs:get(index: 0)]), cpuUs: Array([0]), memKb: Array([0]), sampledAtMs: 5000));
 		Assert:areEqualInt(-1, coord:selectedPid():current());
+	}
+
+	Function is testSearchFilterWithLevenshtein(){
+		local Array of ProcessInfo is procs: Array([
+			ProcessInfo(pid: 1, ppid: 0, name: 'systemd', user: 'root', group: 'root'),
+			ProcessInfo(pid: 42, ppid: 1, name: 'spectate', user: 'daniel', group: 'daniel'),
+			ProcessInfo(pid: 99, ppid: 1, name: 'firefox-esr', user: 'daniel', group: 'daniel')
+		]);
+		local AppCoordinator is coord: (store: FakeSettingsStore(), processProvider: FakeProcessProvider(procs: procs), coreCount: 1);
+		Assert:areEqualInt(3, coord:processGridRows():current():length());
+
+		# Case-insensitive substring
+		coord:onSearchQueryChange(query: 'SPEC');
+		Assert:areEqualInt(1, coord:processGridRows():current():length());
+		Assert:areEqualString('spectate', coord:processGridRows():current():get(index: 0, default: ProcessGridRow()):cells:get(index: 1, default: ''));
+
+		# Typo matched via Levenshtein distance
+		coord:onSearchQueryChange(query: 'spctat');
+		Assert:areEqualInt(1, coord:processGridRows():current():length());
+		Assert:areEqualString('spectate', coord:processGridRows():current():get(index: 0, default: ProcessGridRow()):cells:get(index: 1, default: ''));
+
+		# Prefix fuzzy match for longer process name
+		coord:onSearchQueryChange(query: 'firfx');
+		Assert:areEqualInt(1, coord:processGridRows():current():length());
+		Assert:areEqualString('firefox-esr', coord:processGridRows():current():get(index: 0, default: ProcessGridRow()):cells:get(index: 1, default: ''));
+
+		# PID substring match
+		coord:onSearchQueryChange(query: '42');
+		Assert:areEqualInt(1, coord:processGridRows():current():length());
+		Assert:areEqualInt(42, coord:processGridRows():current():get(index: 0, default: ProcessGridRow()):pid);
+
+		# Empty query restores all processes
+		coord:onSearchQueryChange(query: '');
+		Assert:areEqualInt(3, coord:processGridRows():current():length());
 	}
 
 	Function is testProcessFilter(){
