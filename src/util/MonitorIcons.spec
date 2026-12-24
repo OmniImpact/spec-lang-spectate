@@ -13,6 +13,13 @@ Class is MonitorIcons{
 	held String is SUN: 'resources/icons/sun.svg';
 	held String is MOON: 'resources/icons/moon.svg';
 	held String is ABOUT: 'resources/icons/about.svg';
+	held String is REFRESH_CLOCK: 'resources/icons/refresh-clock.svg';
+	held String is PAUSE: 'resources/icons/pause.svg';
+	held String is RESUME: 'resources/icons/resume.svg';
+	held String is STOP: 'resources/icons/stop.svg';
+	held String is KILL: 'resources/icons/kill.svg';
+	held String is INTERRUPT: 'resources/icons/interrupt.svg';
+	held String is RELOAD: 'resources/icons/reload.svg';
 	held Bundle is bundle: ();
 
 	## Loads SVG source at [path] from the bundle, falling back to the filesystem.
