@@ -20,6 +20,8 @@ Class is MonitorIcons{
 	held String is KILL: 'resources/icons/kill.svg';
 	held String is INTERRUPT: 'resources/icons/interrupt.svg';
 	held String is RELOAD: 'resources/icons/reload.svg';
+	held String is CORE_BARS: 'resources/icons/core-bars.svg';
+	held String is FLAME: 'resources/icons/flame.svg';
 	held Bundle is bundle: ();
 
 	## Returns the SVG source for process [action].

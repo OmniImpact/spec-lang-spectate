@@ -1,32 +1,39 @@
 #! Package specLangSpectate:view
 #! Thin declarative root [SuitView] composing focused tab and status-bar sub-views.
 
-## Root [SuitView] wired to [IShellCoordinator], [IProcessCoordinator], and [IDiskCoordinator].
+## Root [SuitView] wired to [IShellCoordinator], [IProcessCoordinator], [IDiskCoordinator], and [IActivityCoordinator].
 Class of SuitView is AppView{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'signal', SignalBag],
-		['base', 'stitch', [Panel, SuitView, TabContainer]],
+		['base', 'stitch', [SuitView, TabContainer, Tooltip]],
 		['base', 'struct', Array],
 		['base', 'suit', ISuitDialog],
-		['base', 'suit', 'layout', [Column, Node, Padding]],
+		['base', 'suit', 'layout', [Column, Node, Padding, ZStack]],
 		['base', 'wardrobe', AboutDialog],
-		['specLangSpectate', 'coordinator', 'interfaces', [IDiskCoordinator, IProcessCoordinator, IShellCoordinator]],
-		['specLangSpectate', 'view', [DiskStatusView, ProcessGridView, ProcessTreeView, StatusBarView]]
+		['specLangSpectate', 'coordinator', 'interfaces', [IActivityCoordinator, IDiskCoordinator, IProcessCoordinator, IShellCoordinator]],
+		['specLangSpectate', 'view', [ActivityMonitorView, DiskStatusView, ProcessGridView, ProcessTreeView, StatusBarView]]
 	];
 
 	IShellCoordinator is shell;
 	IProcessCoordinator is proc;
 	IDiskCoordinator is disk;
+	IActivityCoordinator is activity;
 	local Array of ISuitDialog is appDialogs: Array();
 	local SignalBag is bag: ();
 
-	## Initializes [AppView] with its three narrow coordinator interfaces.
-	replace Function is init(IShellCoordinator is shell, IProcessCoordinator is proc, IDiskCoordinator is disk){
+	## Initializes [AppView] with its four narrow coordinator interfaces.
+	replace Function is init(
+		IShellCoordinator is shell,
+		IProcessCoordinator is proc,
+		IDiskCoordinator is disk,
+		IActivityCoordinator is activity
+	){
 		:shell: shell;
 		:proc: proc;
 		:disk: disk;
+		:activity: activity;
 		appDialogs:add(item: AboutDialog(open: shell:aboutOpen()));
 	}
 
@@ -39,17 +46,20 @@ Class of SuitView is AppView{
 			pages: Array([
 				ProcessTreeView:build(proc: proc, bag: bag),
 				ProcessGridView:build(proc: proc, bag: bag),
-				Panel() as Node,
+				ActivityMonitorView:build(activity: activity),
 				DiskStatusView:build(disk: disk, bag: bag)
 			])
 		);
-		return Column(
+		local Node is body: Column(
 			flexFlags: Array([true, false]),
 			children: Array([
 				Padding(all: 6.0, child: tabs) as Node,
 				StatusBarView:build(shell: shell, bag: bag)
 			])
 		);
+		local Tooltip is tips: ();
+		tips:setTarget(root: body);
+		return ZStack(children: Array([body, tips as Node]));
 	}
 
 	## Returns the secondary dialogs managed by [AppView].

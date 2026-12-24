@@ -5,6 +5,7 @@
 Enum of Int is RefreshRate{
 	replace [String] is namespace: ['specLangSpectate', 'util'];
 
+	FAST_200: 200,
 	FAST_500: 500,
 	NORMAL_1S: 1000,
 	SLOW_2S: 2000,

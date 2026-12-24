@@ -7,11 +7,11 @@ Class of SpecUnitTest is MainTest{
 	merge [[String]] is using: [
 		['base', 'fabric', ThemePreset],
 		['base', 'struct', Array],
-		['base', 'sys', [Disk, DiskIoStats, DiskPartition, Process, ProcessAction, ProcessInfo]],
+		['base', 'sys', [Disk, DiskIoStats, DiskPartition, GpuStats, MemoryStats, Process, ProcessAction, ProcessInfo]],
 		['base', 'wardrobe', [TableRow, ToastKind, TreeNode]],
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['specLangSpectate', 'coordinator', [DiskCoordinator, ProcessCoordinator, ShellCoordinator]],
-		['specLangSpectate', 'model', [DiskIoRow, DiskSnapshot, DiskVolumeRow, ProcessSnapshot]]
+		['specLangSpectate', 'coordinator', [ActivityCoordinator, DiskCoordinator, ProcessCoordinator, ShellCoordinator]],
+		['specLangSpectate', 'model', [CoreCpuSnapshot, DiskIoRow, DiskSnapshot, DiskVolumeRow, ProcessSnapshot]]
 	];
 
 	replace [Str] is testGroup: ['specLangSpectate'];
@@ -63,14 +63,17 @@ Class of SpecUnitTest is MainTest{
 	Function is testRefreshRateSelection(){
 		local ShellCoordinator is shell: (store: FakeSettingsStore());
 		local [String] is opts: shell:refreshRateOptions():current();
-		Assert:areEqualInt(5, opts:length());
-		Assert:areEqualString('0.5s', opts:get(index: 0, default: ''));
-		Assert:areEqualString('10s', opts:get(index: 4, default: ''));
-		Assert:areEqualInt(1, shell:refreshRateIndex():current());
+		Assert:areEqualInt(6, opts:length());
+		Assert:areEqualString('0.2s', opts:get(index: 0, default: ''));
+		Assert:areEqualString('0.5s', opts:get(index: 1, default: ''));
+		Assert:areEqualString('10s', opts:get(index: 5, default: ''));
+		Assert:areEqualInt(2, shell:refreshRateIndex():current());
 		Assert:areEqualInt(1000, shell:refreshRateMs());
 		shell:onRefreshRateChange(idx: 0);
+		Assert:areEqualInt(200, shell:refreshRateMs());
+		shell:onRefreshRateChange(idx: 1);
 		Assert:areEqualInt(500, shell:refreshRateMs());
-		shell:onRefreshRateChange(idx: 4);
+		shell:onRefreshRateChange(idx: 5);
 		Assert:areEqualInt(10000, shell:refreshRateMs());
 		shell:onRefreshRateChange(idx: 99);
 		Assert:areEqualInt(10000, shell:refreshRateMs());
@@ -276,6 +279,73 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualInt(3, proc:processGridRows():current():length());
 	}
 
+	Function is testActivityWindowPopoverAndCoreBars(){
+		local ActivityCoordinator is act: (
+			coreCpuProvider: FakeCoreCpuProvider(),
+			memoryProvider: FakeMemoryProvider(),
+			gpuProvider: FakeGpuProvider(),
+			cpuTempProvider: FakeCpuTempProvider(tempC: 60.0),
+			settingsStore: FakeSettingsStore(),
+			refreshMs: 1000
+		);
+		Assert:areEqualString('30s', act:cpuWindowLabel():current());
+		Assert:isFalse(act:cpuPopoverOpen():current());
+		Assert:isFalse(act:showCoreBars():current());
+		act:toggleWindowPopover();
+		Assert:isTrue(act:cpuPopoverOpen():current());
+		act:applyWindowSeconds(raw: '12');
+		Assert:isFalse(act:cpuPopoverOpen():current());
+		Assert:areEqualString('12s', act:cpuWindowLabel():current());
+		Assert:areEqualInt(12, act:maxSamples());
+		act:toggleCoreBars();
+		Assert:isTrue(act:showCoreBars():current());
+		act:applySnapshot(snap: CoreCpuSnapshot(coreTotals: Array([1000, 1000]), coreIdles: Array([800, 500]), sampledAtMs: 1000));
+		act:applySnapshot(snap: CoreCpuSnapshot(coreTotals: Array([2000, 2000]), coreIdles: Array([1300, 1000]), sampledAtMs: 2000));
+		Assert:areEqualInt(2, act:cpuSeries():current():length());
+		Assert:areEqualInt(2, act:cpuCoreBars():current():length());
+	}
+
+	Function is testMemoryAndGpuSeries(){
+		local ActivityCoordinator is act: (
+			coreCpuProvider: FakeCoreCpuProvider(),
+			memoryProvider: FakeMemoryProvider(),
+			gpuProvider: FakeGpuProvider(),
+			cpuTempProvider: FakeCpuTempProvider(tempC: 60.0),
+			settingsStore: FakeSettingsStore(),
+			refreshMs: 1000
+		);
+		# No GPU present -> GPU charts remain empty.
+		Assert:areEqualInt(0, act:gpuUsageSeries():current():length());
+		Assert:areEqualInt(0, act:gpuMemorySeries():current():length());
+		# Memory snapshot -> 3 stacked series (Used, Buffers, Cached).
+		act:applyMemorySnapshot(snap: MemoryStats(totalKb: 10000, freeKb: 4000, availableKb: 6000, buffersKb: 1000, cachedKb: 2000));
+		Assert:areEqualInt(3, act:memorySeries():current():length());
+		# GPU present with VRAM -> both GPU charts emit 1 series.
+		act:applyGpuSnapshot(snap: GpuStats(present: true, usagePct: 42.0, vramUsedBytes: 1024, vramTotalBytes: 4096));
+		Assert:areEqualInt(1, act:gpuUsageSeries():current():length());
+		Assert:areEqualInt(1, act:gpuMemorySeries():current():length());
+	}
+
+	Function is testCpuTempToggleAndUnit(){
+		local FakeSettingsStore is st: ();
+		local ActivityCoordinator is act: (
+			coreCpuProvider: FakeCoreCpuProvider(),
+			memoryProvider: FakeMemoryProvider(),
+			gpuProvider: FakeGpuProvider(),
+			cpuTempProvider: FakeCpuTempProvider(tempC: 62.0),
+			settingsStore: st,
+			refreshMs: 1000
+		);
+		Assert:isFalse(act:showCpuTemp():current());
+		Assert:areEqualString('62.0°C', act:cpuTempLabel():current());
+		act:toggleCpuTemp();
+		Assert:isTrue(act:showCpuTemp():current());
+		Assert:isTrue(st:savedShowCpuTemp);
+		act:toggleTempUnit();
+		Assert:isTrue(st:savedTempUnitF);
+		Assert:areEqualString('143.6°F', act:cpuTempLabel():current());
+	}
+
 	Function is testDiskSnapshotGroupingAndDeltas(){
 		local Array of DiskPartition is parts: Array([
 			DiskPartition(device: '/dev/nvme0n1p2', mount: '/', fsType: 'ext4', totalBytes: 107374182400, usedBytes: 53687091200, availBytes: 53687091200)
@@ -357,12 +427,60 @@ Class of ISettingsStore is FakeSettingsStore{
 
 	ThemePreset is preset: ThemePreset:LIGHT;
 	ThemePreset is savedPreset: ThemePreset:LIGHT;
+	Int is refreshMs: 1000;
+	Int is savedRefreshMs: 1000;
+	Int is windowSec: 30;
+	Int is savedWindowSec: 30;
+	Boolean is showCoreBars: false;
+	Boolean is savedShowCoreBars: false;
+	Int is selectedTab: 0;
+	Int is savedSelectedTab: 0;
+	Boolean is showCpuTemp: false;
+	Boolean is savedShowCpuTemp: false;
+	Boolean is tempUnitF: false;
+	Boolean is savedTempUnitF: false;
 
 	replace Function of ThemePreset is loadThemePreset(){ preset }
 
 	replace Function is saveThemePreset(ThemePreset is preset){
 		savedPreset: preset;
 	}
+
+	replace Function of Int is loadRefreshRateMs(){ refreshMs }
+
+	replace Function is saveRefreshRateMs(Int is ms){ savedRefreshMs: ms; }
+
+	replace Function of Int is loadChartWindowSec(){ windowSec }
+
+	replace Function is saveChartWindowSec(Int is seconds){ savedWindowSec: seconds; }
+
+	replace Function of Boolean is loadShowCoreBars(){ showCoreBars }
+
+	replace Function is saveShowCoreBars(Boolean is shown){ savedShowCoreBars: shown; }
+
+	replace Function of Int is loadSelectedTab(){ selectedTab }
+
+	replace Function is saveSelectedTab(Int is index){ savedSelectedTab: index; }
+
+	replace Function of Boolean is loadShowCpuTemp(){ showCpuTemp }
+
+	replace Function is saveShowCpuTemp(Boolean is shown){ savedShowCpuTemp: shown; }
+
+	replace Function of Boolean is loadTempUnitF(){ tempUnitF }
+
+	replace Function is saveTempUnitF(Boolean is useF){ savedTempUnitF: useF; }
+}
+
+Class of ICpuTempProvider is FakeCpuTempProvider{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+
+	merge [[String]] is using: [
+		['specLangSpectate', 'coordinator', 'interfaces', ICpuTempProvider]
+	];
+
+	Float is tempC: 50.0;
+
+	replace Function of Float is sampleC(){ tempC }
 }
 
 Class of IProcessProvider is FakeProcessProvider{
@@ -420,4 +538,43 @@ Class of IDiskProvider is FakeDiskProvider{
 	replace Function of Array of DiskPartition is listPartitions(){ partitions }
 
 	replace Function of Array of DiskIoStats is listDiskIo(){ ioStats }
+}
+
+Class of ICoreCpuProvider is FakeCoreCpuProvider{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+
+	merge [[String]] is using: [
+		['specLangSpectate', 'coordinator', 'interfaces', ICoreCpuProvider],
+		['specLangSpectate', 'model', CoreCpuSnapshot]
+	];
+
+	CoreCpuSnapshot is snap: ();
+
+	replace Function of CoreCpuSnapshot is sample(){ snap }
+}
+
+Class of IMemoryProvider is FakeMemoryProvider{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+
+	merge [[String]] is using: [
+		['base', 'sys', MemoryStats],
+		['specLangSpectate', 'coordinator', 'interfaces', IMemoryProvider]
+	];
+
+	MemoryStats is snap: ();
+
+	replace Function of MemoryStats is sample(){ snap }
+}
+
+Class of IGpuProvider is FakeGpuProvider{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+
+	merge [[String]] is using: [
+		['base', 'sys', GpuStats],
+		['specLangSpectate', 'coordinator', 'interfaces', IGpuProvider]
+	];
+
+	GpuStats is snap: ();
+
+	replace Function of GpuStats is sample(){ snap }
 }

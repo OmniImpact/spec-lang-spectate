@@ -10,14 +10,54 @@ Class is Main{
 		['base', 'fabric', ThemePreset],
 		['base', 'signal', SignalBag],
 		['base', 'struct', Map],
-		['base', 'sys', [as Defer(), as Output(), as Time()]],
+		['base', 'sys', [as Defer(), GpuStats, MemoryStats, as Output(), SystemStats, as Time()]],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'suit', [SuitApp, Theme]],
-		['specLangSpectate', 'coordinator', [DiskCoordinator, ProcessCoordinator, ShellCoordinator]],
-		['specLangSpectate', 'model', [DiskSnapshot, ProcessSnapshot]],
-		['specLangSpectate', 'util', [AppConfigStore, MonitorIcons, SystemDiskProvider, SystemProcessProvider]],
+		['specLangSpectate', 'coordinator', [ActivityCoordinator, DiskCoordinator, ProcessCoordinator, ShellCoordinator]],
+		['specLangSpectate', 'model', [CoreCpuSnapshot, DiskSnapshot, ProcessSnapshot]],
+		['specLangSpectate', 'util', [
+			AppConfigStore, MonitorIcons, SystemCoreCpuReader, SystemCpuTempProvider,
+			SystemDiskProvider, SystemGpuProvider, SystemMemoryProvider, SystemProcessProvider
+		]],
 		['specLangSpectate', 'view', AppView]
 	];
+
+	local Function is drainQueues(
+		>>ProcessSnapshot<< is snapQ,
+		>>DiskSnapshot<< is diskSnapQ,
+		>>CoreCpuSnapshot<< is coreSnapQ,
+		>>MemoryStats<< is memSnapQ,
+		>>GpuStats<< is gpuSnapQ,
+		>>Float<< is tempSnapQ,
+		ProcessCoordinator is procCoord,
+		DiskCoordinator is diskCoord,
+		ActivityCoordinator is actCoord
+	){
+		local ProcessSnapshot is latest: ();
+		local Boolean is gotOne: false;
+		snapQ:drain(action: local Function(ProcessSnapshot is s){ latest: s; gotOne: true; });
+		if { gotOne } then { procCoord:applySnapshot(snap: latest); }
+		local DiskSnapshot is latestDisk: ();
+		local Boolean is gotDisk: false;
+		diskSnapQ:drain(action: local Function(DiskSnapshot is d){ latestDisk: d; gotDisk: true; });
+		if { gotDisk } then { diskCoord:applySnapshot(snap: latestDisk); }
+		local CoreCpuSnapshot is latestCore: ();
+		local Boolean is gotCore: false;
+		coreSnapQ:drain(action: local Function(CoreCpuSnapshot is c){ latestCore: c; gotCore: true; });
+		if { gotCore } then { actCoord:applySnapshot(snap: latestCore); }
+		local MemoryStats is latestMem: ();
+		local Boolean is gotMem: false;
+		memSnapQ:drain(action: local Function(MemoryStats is m){ latestMem: m; gotMem: true; });
+		if { gotMem } then { actCoord:applyMemorySnapshot(snap: latestMem); }
+		local GpuStats is latestGpu: ();
+		local Boolean is gotGpu: false;
+		gpuSnapQ:drain(action: local Function(GpuStats is g){ latestGpu: g; gotGpu: true; });
+		if { gotGpu } then { actCoord:applyGpuSnapshot(snap: latestGpu); }
+		local Float is latestTemp: -1.0;
+		local Boolean is gotTemp: false;
+		tempSnapQ:drain(action: local Function(Float is tc){ latestTemp: tc; gotTemp: true; });
+		if { gotTemp } then { actCoord:applyCpuTempSnapshot(tempC: latestTemp); }
+	}
 
 	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
@@ -27,13 +67,28 @@ Class is Main{
 		local |Int| is currentRateMs: 1000;
 		local >>ProcessSnapshot<< is snapQ: ();
 		local >>DiskSnapshot<< is diskSnapQ: ();
+		local >>CoreCpuSnapshot<< is coreSnapQ: ();
+		local >>MemoryStats<< is memSnapQ: ();
+		local >>GpuStats<< is gpuSnapQ: ();
+		local >>Float<< is tempSnapQ: ();
 
+		local AppConfigStore is store: ();
+		local ActivityCoordinator is actCoord: (
+			coreCpuProvider: SystemCoreCpuReader(),
+			memoryProvider: SystemMemoryProvider(),
+			gpuProvider: SystemGpuProvider(),
+			cpuTempProvider: SystemCpuTempProvider(),
+			settingsStore: store,
+			hardwareInfo: SystemStats():hardwareInfo()
+		);
 		local ShellCoordinator is shell: (
-			store: AppConfigStore(),
+			store: store,
 			onRefreshMsChanged: local Function(Int is nextMs){
 				currentRateMs:set(value: nextMs);
+				actCoord:setRefreshMs(ms: nextMs);
 			}
 		);
+		actCoord:setRefreshMs(ms: shell:refreshRateMs());
 		local ProcessCoordinator is procCoord: (processProvider: SystemProcessProvider());
 		local DiskCoordinator is diskCoord: (diskProvider: SystemDiskProvider());
 		currentRateMs:set(value: shell:refreshRateMs());
@@ -45,7 +100,7 @@ Class is Main{
 			}
 		));
 		app:setTheme(theme: Theme:forPreset(preset: shell:themePreset():current()));
-		app:setRootView(view: AppView(shell: shell, proc: procCoord, disk: diskCoord));
+		app:setRootView(view: AppView(shell: shell, proc: procCoord, disk: diskCoord, activity: actCoord));
 
 		local |Int| is appliedRateMs: shell:refreshRateMs();
 		ThreadScope:open(onError: local Function of Boolean(Any is err){
@@ -54,12 +109,20 @@ Class is Main{
 		}, body: local Function(ThreadScope is scope){
 			local SystemProcessProvider is procProv: ();
 			local SystemDiskProvider is diskProv: ();
+			local SystemCoreCpuReader is cpuProv: ();
+			local SystemMemoryProvider is memProv: ();
+			local SystemGpuProvider is gpuProv: ();
+			local SystemCpuTempProvider is tempProv: ();
 			local Function is startTimer: local Function(Int is ms){
 				local Int is prevId: activeTimerId:get();
 				if { prevId > 0 } then { Time:cancelTimer(timerId: prevId); }
 				local Int is nextId: Time:setInterval(scope: scope, ms: ms, count: 0, callback: local Function(){
 					snapQ:push(item: ProcessCoordinator:sampleSnapshot(provider: procProv));
 					diskSnapQ:push(item: DiskCoordinator:sampleSnapshot(provider: diskProv));
+					coreSnapQ:push(item: cpuProv:sample());
+					memSnapQ:push(item: memProv:sample());
+					gpuSnapQ:push(item: gpuProv:sample());
+					tempSnapQ:push(item: tempProv:sampleC());
 					app:requestUiRedraw();
 				});
 				activeTimerId:set(value: nextId);
@@ -79,24 +142,11 @@ Class is Main{
 					appliedRateMs:set(value: wantMs);
 					startTimer(ms: wantMs);
 				}
-				local ProcessSnapshot is latest: ();
-				local Boolean is gotOne: false;
-				snapQ:drain(action: local Function(ProcessSnapshot is s){
-					latest: s;
-					gotOne: true;
-				});
-				if { gotOne } then {
-					procCoord:applySnapshot(snap: latest);
-				}
-				local DiskSnapshot is latestDisk: ();
-				local Boolean is gotDisk: false;
-				diskSnapQ:drain(action: local Function(DiskSnapshot is d){
-					latestDisk: d;
-					gotDisk: true;
-				});
-				if { gotDisk } then {
-					diskCoord:applySnapshot(snap: latestDisk);
-				}
+				drainQueues(
+					snapQ: snapQ, diskSnapQ: diskSnapQ, coreSnapQ: coreSnapQ,
+					memSnapQ: memSnapQ, gpuSnapQ: gpuSnapQ, tempSnapQ: tempSnapQ,
+					procCoord: procCoord, diskCoord: diskCoord, actCoord: actCoord
+				);
 			};
 			app:run();
 		});

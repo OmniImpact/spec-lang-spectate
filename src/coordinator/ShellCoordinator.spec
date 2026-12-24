@@ -18,8 +18,9 @@ Class of IShellCoordinator is ShellCoordinator{
 		MonitorTab:ACTIVITY_MONITOR:value(),
 		MonitorTab:DISK_STATUS:value()
 	];
-	local [String] is rateLabels: ['0.5s', '1s', '2s', '5s', '10s'];
+	local [String] is rateLabels: ['0.2s', '0.5s', '1s', '2s', '5s', '10s'];
 	local [Int] is rateValuesMs: [
+		RefreshRate:FAST_200:value(),
 		RefreshRate:FAST_500:value(),
 		RefreshRate:NORMAL_1S:value(),
 		RefreshRate:SLOW_2S:value(),
@@ -36,13 +37,17 @@ Class of IShellCoordinator is ShellCoordinator{
 	local TextEmitter is themeLabelEm: (initial: 'Light');
 	local BoolEmitter is aboutOpenEm: (initial: false);
 
+	local held Function of Int is indexForRateMs(Int is targetMs){
+		if { targetMs == RefreshRate:FAST_200:value() } then { return 0; }
+		if { targetMs == RefreshRate:FAST_500:value() } then { return 1; }
+		if { targetMs == RefreshRate:SLOW_2S:value() } then { return 3; }
+		if { targetMs == RefreshRate:SLOW_5S:value() } then { return 4; }
+		if { targetMs == RefreshRate:SLOW_10S:value() } then { return 5; }
+		return 2;
+	}
+
 	local held Function of Int is indexForRate(RefreshRate is target){
-		local Int is targetMs: target:value();
-		if { targetMs == RefreshRate:FAST_500:value() } then { return 0; }
-		if { targetMs == RefreshRate:SLOW_2S:value() } then { return 2; }
-		if { targetMs == RefreshRate:SLOW_5S:value() } then { return 3; }
-		if { targetMs == RefreshRate:SLOW_10S:value() } then { return 4; }
-		return 1;
+		return ShellCoordinator:indexForRateMs(targetMs: target:value());
 	}
 
 	## Initializes [ShellCoordinator] with [store] and optional [onRefreshMsChanged] callback.
@@ -53,6 +58,12 @@ Class of IShellCoordinator is ShellCoordinator{
 		:store: store;
 		:onRefreshMsChanged: onRefreshMsChanged;
 		applyThemeState(preset: store:loadThemePreset());
+		local Int is savedRate: store:loadRefreshRateMs();
+		refreshRateIndexEm:emit(value: ShellCoordinator:indexForRateMs(targetMs: savedRate));
+		local Int is savedTab: store:loadSelectedTab();
+		if { savedTab >= 0 && savedTab < titles:length() } then {
+			selectedTabEm:emit(value: savedTab);
+		}
 	}
 
 	local Function is applyThemeState(ThemePreset is preset){
@@ -77,13 +88,16 @@ Class of IShellCoordinator is ShellCoordinator{
 	replace Function is onTabChange(Int is idx){
 		if { idx < 0 || idx >= titles:length() } then { return; }
 		selectedTabEm:emit(value: idx);
+		store:saveSelectedTab(index: idx);
 	}
 
 	replace Function is onRefreshRateChange(Int is idx){
 		if { idx < 0 || idx >= rateValuesMs:length() } then { return; }
 		refreshRateIndexEm:emit(value: idx);
+		local Int is ms: rateValuesMs:get(index: idx, default: RefreshRate:NORMAL_1S:value());
+		store:saveRefreshRateMs(ms: ms);
 		local Function(Int) is cb: onRefreshMsChanged;
-		cb(rateValuesMs:get(index: idx, default: RefreshRate:NORMAL_1S:value()));
+		cb(ms);
 	}
 
 	replace Function is toggleTheme(){

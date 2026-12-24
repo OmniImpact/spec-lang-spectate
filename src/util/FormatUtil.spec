@@ -43,6 +43,21 @@ Class is FormatUtil{
 		return "{{FormatUtil:formatTenths(tenths: tenths)}} MB/s";
 	}
 
+	## Parses an unsigned decimal integer string, ignoring non-digit characters.
+	held Function of Int is parseUInt(String is s){
+		local Int is val: 0;
+		local Int is n: s:length();
+		local Int is i: 0;
+		while { i < n } {
+			local Int is b: s:byteAt(index: i, default: 0);
+			if { b >= 48 && b <= 57 } then {
+				val: val * 10 + (b - 48);
+			}
+			i++;
+		}
+		return val;
+	}
+
 	## Parses a positive decimal PID string, returning `-1` on invalid input.
 	held Function of Int is parsePid(String is raw){
 		local Int is val: 0;
