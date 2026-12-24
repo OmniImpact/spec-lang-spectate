@@ -11,7 +11,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		['base', 'struct', Array],
 		['base', 'sys', [GpuStats, HardwareInfo, MemoryStats]],
 		['specLangSpectate', 'coordinator', 'interfaces', [
-			IActivityCoordinator, IActivitySettingsStore, ICoreCpuProvider, ICpuTempProvider, IGpuProvider, IMemoryProvider
+			IActivityCoordinator, IActivitySettingsStore, ICoreCpuProvider, ICpuFreqProvider, ICpuTempProvider, IGpuProvider, IMemoryProvider
 		]],
 		['specLangSpectate', 'model', CoreCpuSnapshot],
 		['specLangSpectate', 'util', [FormatUtil, MonitorIcons]]
@@ -21,6 +21,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local IMemoryProvider is memoryProvider;
 	local IGpuProvider is gpuProvider;
 	local ICpuTempProvider is cpuTempProvider;
+	local ICpuFreqProvider is cpuFreqProvider;
 	local IActivitySettingsStore is settingsStore;
 	local Int is windowSec: 30;
 	local Int is refreshMs: 1000;
@@ -32,6 +33,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local BoolEmitter is centerTempEm: (initial: false);
 	local FloatEmitter is cpuTempCEm: (initial: 0.0);
 	local TextEmitter is cpuTempLabelEm: (initial: '--.-°C');
+	local TextEmitter is cpuFreqLabelEm: (initial: 'Temperature');
 	local BoolEmitter is showSwapEm: (initial: false);
 	local FloatEmitter is swapUsedPctEm: (initial: 0.0);
 	local TextEmitter is swapUsedLblEm: (initial: '0.0 GB');
@@ -70,6 +72,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	## @param memoryProvider: System memory stats reader.
 	## @param gpuProvider: GPU utilization and VRAM stats reader.
 	## @param cpuTempProvider: CPU package temperature reader.
+	## @param cpuFreqProvider: Live CPU frequency reader.
 	## @param settingsStore: Activity settings persistence port.
 	## @param hardwareInfo: Static host CPU/GPU/OS metadata.
 	## @param refreshMs: Active polling interval in milliseconds.
@@ -78,6 +81,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		IMemoryProvider is memoryProvider,
 		IGpuProvider is gpuProvider,
 		ICpuTempProvider is cpuTempProvider,
+		ICpuFreqProvider is cpuFreqProvider,
 		IActivitySettingsStore is settingsStore,
 		HardwareInfo is hardwareInfo: (),
 		Int is refreshMs: 1000
@@ -86,6 +90,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		:memoryProvider: memoryProvider;
 		:gpuProvider: gpuProvider;
 		:cpuTempProvider: cpuTempProvider;
+		:cpuFreqProvider: cpuFreqProvider;
 		:hardwareInfo: hardwareInfo;
 		:settingsStore: settingsStore;
 		:refreshMs: if({ refreshMs > 0 }, { refreshMs }, { 1000 });
@@ -110,6 +115,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		applyMemorySnapshot(snap: memoryProvider:sample());
 		applyGpuSnapshot(snap: gpuProvider:sample());
 		applyCpuTempSnapshot(tempC: cpuTempProvider:sampleC());
+		applyCpuFreqSnapshot(mhz: cpuFreqProvider:sampleMhz());
 	}
 
 	## Updates the active refresh interval used to size the sample history window.
@@ -368,11 +374,27 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		emitTempLabel();
 	}
 
+	## Updates the temperature gauge bottom label with formatted CPU frequency ([mhz], or `'Temperature'` if `< 0`).
+	##
+	## @param mhz: Live CPU frequency in MHz (`<= 0` falls back to `'Temperature'`).
+	Function is applyCpuFreqSnapshot(Int is mhz){
+		local String is lbl: 'Temperature';
+		if { mhz > 0 } then {
+			local Int is hundredths: (mhz + 5) / 10;
+			local Int is whole: hundredths / 100;
+			local Int is frac: hundredths % 100;
+			local String is fracStr: if({ frac < 10 }, { "0{{frac}}" }, { "{{frac}}" });
+			lbl: "{{whole}}.{{fracStr}} GHz";
+		}
+		if { cpuFreqLabelEm:current() != lbl } then { cpuFreqLabelEm:emit(value: lbl); }
+	}
+
 	replace Function of BoolEmitter is showCoreBars(){ showCoreBarsEm }
 	replace Function of BoolEmitter is showCpuTemp(){ showCpuTempEm }
 	replace Function of BoolEmitter is centerTempGauge(){ centerTempEm }
 	replace Function of FloatEmitter is cpuTempC(){ cpuTempCEm }
 	replace Function of TextEmitter is cpuTempLabel(){ cpuTempLabelEm }
+	replace Function of TextEmitter is cpuFreqLabel(){ cpuFreqLabelEm }
 	replace Function of BoolEmitter is showSwap(){ showSwapEm }
 	replace Function of FloatEmitter is swapUsedPct(){ swapUsedPctEm }
 	replace Function of TextEmitter is swapUsedLabel(){ swapUsedLblEm }

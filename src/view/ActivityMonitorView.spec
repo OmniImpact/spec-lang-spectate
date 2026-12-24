@@ -7,10 +7,12 @@ Class is ActivityMonitorView{
 
 	merge [[String]] is using: [
 		['base', 'chart', [ChartAnnotation, ChartColor, ChartColorRule, ChartLegend, ChartLegendItem, ChartThreshold, IChartLayer]],
-		['base', 'chart', 'layer', [AnnotationLayer, GridLayer]],
-		['base', 'chart', 'layer', 'graph', [ArcGaugeLayer, BarLayer, LineOverlapMode, StackedLineLayer]],
+		['base', 'chart', 'layer', 'graph', LineOverlapMode],
 		['base', 'scrap', Button],
-		['base', 'stitch', [Bar, Chart, Clickable, GroupBox, ImageSvg, Label, Line, Panel, TextInput]],
+		['base', 'stitch', [
+			AnnotationLayer, ArcGaugeLayer, Bar, BarLayer, Chart, Clickable,
+			GridLayer, GroupBox, ImageSvg, Label, Line, Panel, StackedLineLayer, TextInput
+		]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
 		['specLangSpectate', 'coordinator', 'interfaces', IActivityCoordinator]
@@ -104,7 +106,7 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 4, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: '%') as IChartLayer,
 				StackedLineLayer(
-					seriesEmitter: activity:cpuSeries(),
+					series: activity:cpuSeries(),
 					colorRule: coreColorRule,
 					fillAlpha: 77,
 					overlapMode: LineOverlapMode:TINT_BLEND
@@ -122,7 +124,7 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 2, cols: 0, showBackground: true, showBorder: false, showYLabels: true, unitSuffix: '%') as IChartLayer,
 				BarLayer(
-					valuesEmitter: activity:cpuCoreBars(),
+					values: activity:cpuCoreBars(),
 					colorRule: coreColorRule,
 					fillAlpha: 205,
 					gapPx: 3.0,
@@ -155,10 +157,10 @@ Class is ActivityMonitorView{
 		local Chart is tempGaugeChart: (
 			layers: Array([
 				ArcGaugeLayer(
-					valueEmitter: activity:cpuTempC(),
+					value: activity:cpuTempC(),
 					colorRule: tempColorRule,
 					showLabel: false,
-					bottomLabel: 'Temperature',
+					bottomLabel: activity:cpuFreqLabel(),
 					strokeWidthPt: 8.0,
 					cornerRadiusPt: 2.0
 				) as IChartLayer
@@ -221,7 +223,7 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 2, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' GB') as IChartLayer,
 				StackedLineLayer(
-					seriesEmitter: activity:memorySeries(),
+					series: activity:memorySeries(),
 					useSeriesColor: true,
 					fillAlpha: 77,
 					unitSuffix: ' GB',
@@ -239,7 +241,7 @@ Class is ActivityMonitorView{
 		local Chart is swapGaugeChart: (
 			layers: Array([
 				ArcGaugeLayer(
-					valueEmitter: activity:swapUsedPct(),
+					value: activity:swapUsedPct(),
 					colorRule: coreColorRule,
 					showLabel: false,
 					bottomLabel: 'Swap',
@@ -296,7 +298,7 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 2, cols: 3, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: '%') as IChartLayer,
 				StackedLineLayer(
-					seriesEmitter: activity:gpuUsageSeries(),
+					series: activity:gpuUsageSeries(),
 					colorRule: coreColorRule,
 					fillAlpha: 77
 				) as IChartLayer
@@ -313,7 +315,7 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 2, cols: 3, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' GB') as IChartLayer,
 				StackedLineLayer(
-					seriesEmitter: activity:gpuMemorySeries(),
+					series: activity:gpuMemorySeries(),
 					colorRule: ChartColorRule(baseColor: ChartColor:MUTED),
 					fillAlpha: 77,
 					unitSuffix: ' GB'

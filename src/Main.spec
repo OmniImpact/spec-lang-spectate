@@ -18,7 +18,7 @@ Class is Main{
 		]],
 		['specLangSpectate', 'model', [CoreCpuSnapshot, DiskSnapshot, NetworkSnapshot, ProcessSnapshot]],
 		['specLangSpectate', 'util', [
-			AppConfigStore, MonitorIcons, SystemCoreCpuReader, SystemCpuTempProvider,
+			AppConfigStore, MonitorIcons, SystemCoreCpuReader, SystemCpuFreqProvider, SystemCpuTempProvider,
 			SystemDiskProvider, SystemGpuProvider, SystemMemoryProvider, SystemNetworkProvider, SystemProcessProvider
 		]],
 		['specLangSpectate', 'view', AppView]
@@ -31,6 +31,7 @@ Class is Main{
 		>>MemoryStats<< is memSnapQ,
 		>>GpuStats<< is gpuSnapQ,
 		>>Float<< is tempSnapQ,
+		>>Int<< is freqSnapQ,
 		>>NetworkSnapshot<< is netSnapQ,
 		ProcessCoordinator is procCoord,
 		DiskCoordinator is diskCoord,
@@ -61,6 +62,10 @@ Class is Main{
 		local Boolean is gotTemp: false;
 		tempSnapQ:drain(action: local Function(Float is tc){ latestTemp: tc; gotTemp: true; });
 		if { gotTemp } then { actCoord:applyCpuTempSnapshot(tempC: latestTemp); }
+		local Int is latestFreq: -1;
+		local Boolean is gotFreq: false;
+		freqSnapQ:drain(action: local Function(Int is fz){ latestFreq: fz; gotFreq: true; });
+		if { gotFreq } then { actCoord:applyCpuFreqSnapshot(mhz: latestFreq); }
 		local NetworkSnapshot is latestNet: ();
 		local Boolean is gotNet: false;
 		netSnapQ:drain(action: local Function(NetworkSnapshot is ns){ latestNet: ns; gotNet: true; });
@@ -159,6 +164,7 @@ Class is Main{
 		local >>MemoryStats<< is memSnapQ: ();
 		local >>GpuStats<< is gpuSnapQ: ();
 		local >>Float<< is tempSnapQ: ();
+		local >>Int<< is freqSnapQ: ();
 		local >>NetworkSnapshot<< is netSnapQ: ();
 
 		local AppConfigStore is store: ();
@@ -169,6 +175,7 @@ Class is Main{
 			memoryProvider: SystemMemoryProvider(),
 			gpuProvider: SystemGpuProvider(),
 			cpuTempProvider: SystemCpuTempProvider(),
+			cpuFreqProvider: SystemCpuFreqProvider(),
 			settingsStore: store,
 			hardwareInfo: hwInfo,
 			refreshMs: initialRateMs
@@ -212,6 +219,7 @@ Class is Main{
 			local SystemMemoryProvider is memProv: ();
 			local SystemGpuProvider is gpuProv: ();
 			local SystemCpuTempProvider is tempProv: ();
+			local SystemCpuFreqProvider is freqProv: ();
 			local SystemNetworkProvider is netProv: ();
 			local Function is startTimer: local Function(Int is ms){
 				local Int is prevId: activeTimerId:get();
@@ -223,6 +231,7 @@ Class is Main{
 					memSnapQ:push(item: memProv:sample());
 					gpuSnapQ:push(item: gpuProv:sample());
 					tempSnapQ:push(item: tempProv:sampleC());
+					freqSnapQ:push(item: freqProv:sampleMhz());
 					netSnapQ:push(item: SystemNetworkCoordinator:sampleSnapshot(provider: netProv));
 					app:requestUiRedraw();
 				});
@@ -246,7 +255,7 @@ Class is Main{
 				}
 				drainQueues(
 					snapQ: snapQ, diskSnapQ: diskSnapQ, coreSnapQ: coreSnapQ,
-					memSnapQ: memSnapQ, gpuSnapQ: gpuSnapQ, tempSnapQ: tempSnapQ, netSnapQ: netSnapQ,
+					memSnapQ: memSnapQ, gpuSnapQ: gpuSnapQ, tempSnapQ: tempSnapQ, freqSnapQ: freqSnapQ, netSnapQ: netSnapQ,
 					procCoord: procCoord, diskCoord: diskCoord, actCoord: actCoord, sysNetCoord: sysNetCoord
 				);
 			};

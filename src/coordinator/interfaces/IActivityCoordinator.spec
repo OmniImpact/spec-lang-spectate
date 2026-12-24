@@ -50,6 +50,11 @@ Interface is IActivityCoordinator{
 	## @return: Reactive text emitter of the formatted temperature.
 	Function of TextEmitter is cpuTempLabel();
 
+	## Emits the formatted live CPU frequency label (e.g. `'3.4 GHz'`), falling back to `'Temperature'`.
+	##
+	## @return: Reactive text emitter for the temperature gauge bottom label.
+	Function of TextEmitter is cpuFreqLabel();
+
 	## Emits whether the Swap usage arc gauge is visible beside the Memory chart.
 	##
 	## @return: Reactive boolean emitter for Swap gauge visibility.

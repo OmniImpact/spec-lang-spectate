@@ -308,6 +308,7 @@ Class of SpecUnitTest is MainTest{
 			memoryProvider: FakeMemoryProvider(),
 			gpuProvider: FakeGpuProvider(),
 			cpuTempProvider: FakeCpuTempProvider(tempC: 60.0),
+			cpuFreqProvider: FakeCpuFreqProvider(mhz: 3450),
 			settingsStore: FakeSettingsStore(),
 			refreshMs: 1000
 		);
@@ -334,6 +335,7 @@ Class of SpecUnitTest is MainTest{
 			memoryProvider: FakeMemoryProvider(),
 			gpuProvider: FakeGpuProvider(),
 			cpuTempProvider: FakeCpuTempProvider(tempC: 60.0),
+			cpuFreqProvider: FakeCpuFreqProvider(mhz: 3450),
 			settingsStore: FakeSettingsStore(),
 			refreshMs: 1000
 		);
@@ -356,11 +358,15 @@ Class of SpecUnitTest is MainTest{
 			memoryProvider: FakeMemoryProvider(),
 			gpuProvider: FakeGpuProvider(),
 			cpuTempProvider: FakeCpuTempProvider(tempC: 62.0),
+			cpuFreqProvider: FakeCpuFreqProvider(mhz: 3450),
 			settingsStore: st,
 			refreshMs: 1000
 		);
 		Assert:isFalse(act:showCpuTemp():current());
 		Assert:areEqualString('62.0°C', act:cpuTempLabel():current());
+		Assert:areEqualString('3.45 GHz', act:cpuFreqLabel():current());
+		act:applyCpuFreqSnapshot(mhz: -1);
+		Assert:areEqualString('Temperature', act:cpuFreqLabel():current());
 		act:toggleCpuTemp();
 		Assert:isTrue(act:showCpuTemp():current());
 		Assert:isTrue(st:savedShowCpuTemp);
@@ -386,6 +392,7 @@ Class of SpecUnitTest is MainTest{
 			memoryProvider: FakeMemoryProvider(),
 			gpuProvider: FakeGpuProvider(),
 			cpuTempProvider: FakeCpuTempProvider(tempC: 55.0),
+			cpuFreqProvider: FakeCpuFreqProvider(mhz: 2800),
 			settingsStore: st,
 			hardwareInfo: HardwareInfo(cpuModel: 'TestCPU', gpuModel: 'TestGPU', osName: 'TestOS 1.0'),
 			refreshMs: 1000
@@ -530,6 +537,7 @@ Class of SpecUnitTest is MainTest{
 			memoryProvider: FakeMemoryProvider(),
 			gpuProvider: FakeGpuProvider(),
 			cpuTempProvider: FakeCpuTempProvider(),
+			cpuFreqProvider: FakeCpuFreqProvider(),
 			settingsStore: store
 		);
 		Assert:isFalse(act:showSwap():current());
@@ -698,6 +706,18 @@ Class of ICpuTempProvider is FakeCpuTempProvider{
 	Float is tempC: 50.0;
 
 	replace Function of Float is sampleC(){ tempC }
+}
+
+Class of ICpuFreqProvider is FakeCpuFreqProvider{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+
+	merge [[String]] is using: [
+		['specLangSpectate', 'coordinator', 'interfaces', ICpuFreqProvider]
+	];
+
+	Int is mhz: 3200;
+
+	replace Function of Int is sampleMhz(){ mhz }
 }
 
 Class of IProcessProvider is FakeProcessProvider{

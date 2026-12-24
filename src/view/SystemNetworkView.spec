@@ -7,11 +7,10 @@ Class is SystemNetworkView{
 
 	merge [[String]] is using: [
 		['base', 'chart', [ChartColor, ChartLegend, ChartLegendItem, IChartLayer]],
-		['base', 'chart', 'layer', GridLayer],
-		['base', 'chart', 'layer', 'graph', [LineLayer, LineOverlapMode]],
+		['base', 'chart', 'layer', 'graph', LineOverlapMode],
 		['base', 'scrap', ScrollView],
 		['base', 'signal', TextEmitter],
-		['base', 'stitch', [Bar, Chart, GroupBox, Label, ListColumn, Panel]],
+		['base', 'stitch', [Bar, Chart, GridLayer, GroupBox, Label, LineLayer, ListColumn, Panel]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row]],
 		['specLangSpectate', 'coordinator', 'interfaces', ISystemNetworkCoordinator],
@@ -64,7 +63,7 @@ Class is SystemNetworkView{
 			layers: Array([
 				GridLayer(rows: 3, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' MB/s') as IChartLayer,
 				LineLayer(
-					seriesEmitter: sysNet:networkSeries(),
+					series: sysNet:networkSeries(),
 					useSeriesColor: true,
 					fillAlpha: 0,
 					unitSuffix: ' MB/s',
