@@ -1,0 +1,4 @@
+bin/
+.spec_cache/
+*.c
+*.o

@@ -1,0 +1,13 @@
+{
+  "name": "spec-lang-spectate",
+  "version": "0.1.0",
+  "usage": "spec-lang-spectate [options]",
+  "options": [
+    {
+      "short": "h",
+      "long": "help",
+      "type": "bool",
+      "description": "Show this help message"
+    }
+  ]
+}

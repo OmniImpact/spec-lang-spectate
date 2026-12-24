@@ -1,0 +1,28 @@
+{
+  "name": "Spectate System Monitor",
+  "version": "0.1.0",
+  "source": "src/Main.spec",
+  "output": "bin/spectate",
+  "icon": "resources/icons/app-icon.svg",
+  "compiler": "../spec-lang/bin/spec",
+  "linter": "../spec-lang/bin/speclint",
+  "sourceDirs": [
+    "src",
+    "../spec-lang/stdlib/src",
+    "../spec-lang/compiler/src",
+    "../spec-lang/tooling/src",
+    "../spec-lang/utilities/specunit/src"
+  ],
+  "bundled": [
+    {
+      "dest": "resources",
+      "src": "resources"
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}
