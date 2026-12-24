@@ -131,6 +131,7 @@ Class is DiskStatusView{
 			)
 		);
 		local Node is scroll: ScrollView(child: content, horizontal: false, compact: true);
+		local Node is framed: Panel(paddingPt: 2.0, child: scroll);
 		local Node is footer: Bar(
 			leftText: disk:summary(),
 			drawTopBorder: true,
@@ -139,7 +140,7 @@ Class is DiskStatusView{
 		return Column(
 			flexFlags: Array([true, false]),
 			children: Array([
-				scroll,
+				framed,
 				footer
 			])
 		);
