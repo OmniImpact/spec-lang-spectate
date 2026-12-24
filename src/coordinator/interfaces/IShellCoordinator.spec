@@ -60,6 +60,11 @@ Interface is IShellCoordinator{
 	## @return: Reactive boolean emitter for About dialog visibility.
 	Function of BoolEmitter is aboutOpen();
 
+	## Emits context-sensitive keyboard shortcut hints for the currently active tab.
+	##
+	## @return: Reactive text emitter displayed centered in the bottom status bar.
+	Function of TextEmitter is shortcutHint();
+
 	## Returns the pre-loaded SVG markup for the light-theme sun icon.
 	##
 	## @return: SVG source string.

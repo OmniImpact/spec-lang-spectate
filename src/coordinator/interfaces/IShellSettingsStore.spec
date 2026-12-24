@@ -29,7 +29,7 @@ Interface is IShellSettingsStore{
 	## @param ms: Refresh interval in milliseconds.
 	Function is saveRefreshRateMs(Int is ms);
 
-	## Loads the persisted selected tab index, falling back to `0`.
+	## Loads the persisted selected tab index, falling back to `2` (Activity Monitor).
 	##
 	## @return: Zero-based tab index.
 	Function of Int is loadSelectedTab();

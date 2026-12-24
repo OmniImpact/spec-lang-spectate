@@ -13,6 +13,7 @@ Narrow CIMV capability contracts (inbound View-to-Coordinator interfaces) and ou
 - [`IProcessCoordinator`](IProcessCoordinator.spec) — Process Tree roots, Process Grid rows, summary/filter/search emitters, OS action visibility + icons + direct intent methods (`pauseSelected`, `killSelected`, etc.), and confirmation toast state.
 - [`IActivityCoordinator`](IActivityCoordinator.spec) — CPU stacked-line and per-core bar series, Memory/GPU/VRAM series, CPU temperature arc gauge emitters, history-window popover controls, and toggle icon SVGs.
 - [`IDiskCoordinator`](IDiskCoordinator.spec) — Partition cards with matched I/O (`volumes`), unmatched block-device I/O cards (`unmatchedIo`), visibility flag, and storage summary footer.
+- [`ISystemNetworkCoordinator`](ISystemNetworkCoordinator.spec) — Host identity/vitals emitters, unstacked RX/TX network series, auto-scaled Y bound, interface rows, and footer summary.
 
 ### Outbound Telemetry & Persistence Ports (Injected into Coordinators)
 - [`IShellSettingsStore`](IShellSettingsStore.spec) — Narrow persistence port for shell preferences (theme, refresh rate, selected tab).
@@ -23,3 +24,4 @@ Narrow CIMV capability contracts (inbound View-to-Coordinator interfaces) and ou
 - [`IMemoryProvider`](IMemoryProvider.spec) — Host RAM counters (`used`, `buffers`, `cached`, `total`).
 - [`IGpuProvider`](IGpuProvider.spec) — Host GPU utilization and VRAM counters.
 - [`ICpuTempProvider`](ICpuTempProvider.spec) — Host CPU package temperature in degrees Celsius.
+- [`ISystemNetworkProvider`](ISystemNetworkProvider.spec) — Host uptime/load averages and non-loopback network interface counters.

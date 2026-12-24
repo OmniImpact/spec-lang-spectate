@@ -8,5 +8,6 @@ Enum of String is MonitorTab{
 	PROCESS_TREE: 'Process Tree',
 	PROCESS_GRID: 'Process Grid',
 	ACTIVITY_MONITOR: 'Activity Monitor',
-	DISK_STATUS: 'Disk Status'
+	DISK_STATUS: 'Disk Status',
+	SYSTEM_NETWORK: 'System & Network'
 }

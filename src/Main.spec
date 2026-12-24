@@ -10,14 +10,16 @@ Class is Main{
 		['base', 'fabric', ThemePreset],
 		['base', 'signal', SignalBag],
 		['base', 'struct', Map],
-		['base', 'sys', [as Defer(), GpuStats, MemoryStats, as Output(), SystemStats, as Time()]],
+		['base', 'sys', [as Defer(), GpuStats, HardwareInfo, MemoryStats, as Output(), SystemStats, as Time()]],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'suit', [SuitApp, Theme]],
-		['specLangSpectate', 'coordinator', [ActivityCoordinator, DiskCoordinator, ProcessCoordinator, ShellCoordinator]],
-		['specLangSpectate', 'model', [CoreCpuSnapshot, DiskSnapshot, ProcessSnapshot]],
+		['base', 'suit', [InputEvent, KeyCode, KeyMod, SuitApp, Theme]],
+		['specLangSpectate', 'coordinator', [
+			ActivityCoordinator, DiskCoordinator, ProcessCoordinator, ShellCoordinator, SystemNetworkCoordinator
+		]],
+		['specLangSpectate', 'model', [CoreCpuSnapshot, DiskSnapshot, NetworkSnapshot, ProcessSnapshot]],
 		['specLangSpectate', 'util', [
 			AppConfigStore, MonitorIcons, SystemCoreCpuReader, SystemCpuTempProvider,
-			SystemDiskProvider, SystemGpuProvider, SystemMemoryProvider, SystemProcessProvider
+			SystemDiskProvider, SystemGpuProvider, SystemMemoryProvider, SystemNetworkProvider, SystemProcessProvider
 		]],
 		['specLangSpectate', 'view', AppView]
 	];
@@ -29,9 +31,11 @@ Class is Main{
 		>>MemoryStats<< is memSnapQ,
 		>>GpuStats<< is gpuSnapQ,
 		>>Float<< is tempSnapQ,
+		>>NetworkSnapshot<< is netSnapQ,
 		ProcessCoordinator is procCoord,
 		DiskCoordinator is diskCoord,
-		ActivityCoordinator is actCoord
+		ActivityCoordinator is actCoord,
+		SystemNetworkCoordinator is sysNetCoord
 	){
 		local ProcessSnapshot is latest: ();
 		local Boolean is gotOne: false;
@@ -57,6 +61,87 @@ Class is Main{
 		local Boolean is gotTemp: false;
 		tempSnapQ:drain(action: local Function(Float is tc){ latestTemp: tc; gotTemp: true; });
 		if { gotTemp } then { actCoord:applyCpuTempSnapshot(tempC: latestTemp); }
+		local NetworkSnapshot is latestNet: ();
+		local Boolean is gotNet: false;
+		netSnapQ:drain(action: local Function(NetworkSnapshot is ns){ latestNet: ns; gotNet: true; });
+		if { gotNet } then { sysNetCoord:applySnapshot(snap: latestNet); }
+	}
+
+	local Function of Boolean is handleGlobalCtrlShortcut(
+		Int is key,
+		Int is mods,
+		ShellCoordinator is shell,
+		ActivityCoordinator is actCoord
+	){
+		if { !KeyMod:hasCtrl(mods: mods) } then { return false; }
+		if { key >= 49 && key <= 53 } then {
+			shell:onTabChange(idx: key - 49);
+			return true;
+		}
+		if { key == 100 || key == 68 } then {
+			shell:toggleTheme();
+			return true;
+		}
+		if { shell:selectedTab():current() == 2 } then {
+			if { key == 98 || key == 66 } then { actCoord:toggleCoreBars(); return true; }
+			if { key == 116 || key == 84 } then { actCoord:toggleCpuTemp(); return true; }
+			if { key == 115 || key == 83 } then { actCoord:toggleSwap(); return true; }
+			if { key == 119 || key == 87 } then { actCoord:toggleWindowPopover(); return true; }
+		}
+		return false;
+	}
+
+	local Function of Boolean is handleFallbackKeyShortcut(
+		Int is key,
+		ShellCoordinator is shell,
+		ProcessCoordinator is procCoord,
+		ActivityCoordinator is actCoord
+	){
+		local Int is tab: shell:selectedTab():current();
+		if { tab == 0 || tab == 1 } then {
+			if { key == KeyCode:DELETE } then { procCoord:terminateSelected(); return true; }
+			if { key == KeyCode:ESC } then { procCoord:cancelPendingAction(); return true; }
+			return false;
+		}
+		if { tab == 2 && key == KeyCode:ESC } then {
+			actCoord:closeWindowPopover();
+			return true;
+		}
+		return false;
+	}
+
+	local Function is bindInputShortcuts(
+		SuitApp is target,
+		ShellCoordinator is shell,
+		ProcessCoordinator is procCoord,
+		ActivityCoordinator is actCoord
+	){
+		local Function of Boolean(InputEvent) is dispatchFn: target:dispatchRootInput;
+		local Function() is redrawFn: target:requestUiRedraw;
+		target:onInput: local Function(InputEvent is ev){
+			local Boolean is shortcutHandled: false;
+			match ev when [
+				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
+					if { pressed && handleGlobalCtrlShortcut(key: key, mods: mods, shell: shell, actCoord: actCoord) } then {
+						shortcutHandled: true;
+						redrawFn();
+					}
+				},
+				else: local Function(){ local Int is _noop: 0; }
+			]
+			if { shortcutHandled } then { return; }
+			local Boolean is handled: dispatchFn(ev);
+			if { !handled } then {
+				match ev when [
+					InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is _mods){
+						if { pressed && handleFallbackKeyShortcut(key: key, shell: shell, procCoord: procCoord, actCoord: actCoord) } then {
+							redrawFn();
+						}
+					},
+					else: local Function(){ local Int is _noop: 0; }
+				]
+			}
+		};
 	}
 
 	## Initializes the application composition root, binds coordinators to [AppView], and runs the UI loop.
@@ -74,16 +159,23 @@ Class is Main{
 		local >>MemoryStats<< is memSnapQ: ();
 		local >>GpuStats<< is gpuSnapQ: ();
 		local >>Float<< is tempSnapQ: ();
+		local >>NetworkSnapshot<< is netSnapQ: ();
 
 		local AppConfigStore is store: ();
 		local Int is initialRateMs: store:loadRefreshRateMs();
+		local HardwareInfo is hwInfo: SystemStats():hardwareInfo();
 		local ActivityCoordinator is actCoord: (
 			coreCpuProvider: SystemCoreCpuReader(),
 			memoryProvider: SystemMemoryProvider(),
 			gpuProvider: SystemGpuProvider(),
 			cpuTempProvider: SystemCpuTempProvider(),
 			settingsStore: store,
-			hardwareInfo: SystemStats():hardwareInfo(),
+			hardwareInfo: hwInfo,
+			refreshMs: initialRateMs
+		);
+		local SystemNetworkCoordinator is sysNetCoord: (
+			provider: SystemNetworkProvider(),
+			hardwareInfo: hwInfo,
 			refreshMs: initialRateMs
 		);
 		local ShellCoordinator is shell: (
@@ -91,6 +183,7 @@ Class is Main{
 			onRefreshMsChanged: local Function(Int is nextMs){
 				currentRateMs:set(value: nextMs);
 				actCoord:setRefreshMs(ms: nextMs);
+				sysNetCoord:setRefreshMs(ms: nextMs);
 			}
 		);
 		local ProcessCoordinator is procCoord: (processProvider: SystemProcessProvider());
@@ -105,7 +198,8 @@ Class is Main{
 			}
 		));
 		app:setTheme(theme: Theme:forPreset(preset: shell:themePreset():current()));
-		app:setRootView(view: AppView(shell: shell, proc: procCoord, disk: diskCoord, activity: actCoord));
+		app:setRootView(view: AppView(shell: shell, proc: procCoord, disk: diskCoord, activity: actCoord, sysNet: sysNetCoord));
+		bindInputShortcuts(target: app, shell: shell, procCoord: procCoord, actCoord: actCoord);
 
 		local |Int| is appliedRateMs: shell:refreshRateMs();
 		ThreadScope:open(onError: local Function of Boolean(Any is err){
@@ -118,6 +212,7 @@ Class is Main{
 			local SystemMemoryProvider is memProv: ();
 			local SystemGpuProvider is gpuProv: ();
 			local SystemCpuTempProvider is tempProv: ();
+			local SystemNetworkProvider is netProv: ();
 			local Function is startTimer: local Function(Int is ms){
 				local Int is prevId: activeTimerId:get();
 				if { prevId > 0 } then { Time:cancelTimer(timerId: prevId); }
@@ -128,6 +223,7 @@ Class is Main{
 					memSnapQ:push(item: memProv:sample());
 					gpuSnapQ:push(item: gpuProv:sample());
 					tempSnapQ:push(item: tempProv:sampleC());
+					netSnapQ:push(item: SystemNetworkCoordinator:sampleSnapshot(provider: netProv));
 					app:requestUiRedraw();
 				});
 				activeTimerId:set(value: nextId);
@@ -139,6 +235,7 @@ Class is Main{
 					activeTimerId:set(value: 0);
 				}
 				app:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){};
+				app:onInput: local Function(InputEvent is _ev){};
 			});
 			startTimer(ms: appliedRateMs:get());
 			app:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){
@@ -149,8 +246,8 @@ Class is Main{
 				}
 				drainQueues(
 					snapQ: snapQ, diskSnapQ: diskSnapQ, coreSnapQ: coreSnapQ,
-					memSnapQ: memSnapQ, gpuSnapQ: gpuSnapQ, tempSnapQ: tempSnapQ,
-					procCoord: procCoord, diskCoord: diskCoord, actCoord: actCoord
+					memSnapQ: memSnapQ, gpuSnapQ: gpuSnapQ, tempSnapQ: tempSnapQ, netSnapQ: netSnapQ,
+					procCoord: procCoord, diskCoord: diskCoord, actCoord: actCoord, sysNetCoord: sysNetCoord
 				);
 			};
 			app:run();

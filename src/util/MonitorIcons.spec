@@ -35,6 +35,8 @@ Class is MonitorIcons{
 	held String is CORE_BARS: 'resources/icons/core-bars.svg';
 	## Bundled path for the Activity Monitor CPU temperature gauge toggle icon.
 	held String is FLAME: 'resources/icons/flame.svg';
+	## Bundled path for the Activity Monitor Swap gauge toggle icon.
+	held String is SWAP: 'resources/icons/swap.svg';
 	local held Bundle is bundle: ();
 
 	## Returns the SVG source for process [action].

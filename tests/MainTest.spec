@@ -1,17 +1,24 @@
 #! specunit: suite
-#! Unit tests for Spectate coordinators and live OS providers.
+#! Headless unit tests for all Spectate coordinators, models, and utilities.
 
+## Headless test suite exercising every Spectate coordinator through fake outbound ports.
 Class of SpecUnitTest is MainTest{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
 
 	merge [[String]] is using: [
+		['base', 'chart', ChartSeries],
 		['base', 'fabric', ThemePreset],
 		['base', 'struct', Array],
-		['base', 'sys', [Disk, DiskIoStats, DiskPartition, GpuStats, HardwareInfo, MemoryStats, Process, ProcessAction, ProcessInfo]],
+		['base', 'sys', [DiskIoStats, DiskPartition, GpuStats, HardwareInfo, HostStatus, MemoryStats, NetInterfaceStats, ProcessAction, ProcessInfo]],
 		['base', 'wardrobe', [TableRow, ToastKind, TreeNode]],
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['specLangSpectate', 'coordinator', [ActivityCoordinator, DiskCoordinator, ProcessCoordinator, ShellCoordinator]],
-		['specLangSpectate', 'model', [CoreCpuSnapshot, DiskIoRow, DiskSnapshot, DiskVolumeRow, ProcessSnapshot]]
+		['specLangSpectate', 'coordinator', [
+			ActivityCoordinator, DiskCoordinator, ProcessCoordinator, ShellCoordinator, SystemNetworkCoordinator
+		]],
+		['specLangSpectate', 'model', [
+			CoreCpuSnapshot, DiskIoRow, DiskSnapshot, DiskVolumeRow, NetInterfaceRow, NetworkSnapshot, ProcessSnapshot
+		]],
+		['specLangSpectate', 'util', [FormatUtil, ProcessTreeBuilder]]
 	];
 
 	replace [Str] is testGroup: ['specLangSpectate'];
@@ -20,18 +27,24 @@ Class of SpecUnitTest is MainTest{
 	Function is testCoordinatorTabs(){
 		local ShellCoordinator is shell: (store: FakeSettingsStore());
 		local [String] is titles: shell:tabTitles():current();
-		Assert:areEqualInt(4, titles:length());
+		Assert:areEqualInt(5, titles:length());
 		Assert:areEqualString('Process Tree', titles:get(index: 0, default: ''));
 		Assert:areEqualString('Process Grid', titles:get(index: 1, default: ''));
 		Assert:areEqualString('Activity Monitor', titles:get(index: 2, default: ''));
 		Assert:areEqualString('Disk Status', titles:get(index: 3, default: ''));
+		Assert:areEqualString('System & Network', titles:get(index: 4, default: ''));
+		Assert:areEqualInt(2, shell:selectedTab():current());
+		Assert:isTrue(shell:shortcutHint():current():contains(needle: 'Swap'));
+		shell:onTabChange(idx: 0);
 		Assert:areEqualInt(0, shell:selectedTab():current());
-		shell:onTabChange(idx: 2);
-		Assert:areEqualInt(2, shell:selectedTab():current());
+		Assert:isTrue(shell:shortcutHint():current():contains(needle: 'Terminate'));
+		shell:onTabChange(idx: 4);
+		Assert:areEqualInt(4, shell:selectedTab():current());
+		Assert:isTrue(shell:shortcutHint():current():contains(needle: 'Theme'));
 		shell:onTabChange(idx: 99);
-		Assert:areEqualInt(2, shell:selectedTab():current());
+		Assert:areEqualInt(4, shell:selectedTab():current());
 		shell:onTabChange(idx: -1);
-		Assert:areEqualInt(2, shell:selectedTab():current());
+		Assert:areEqualInt(4, shell:selectedTab():current());
 	}
 
 	Function is testThemeToggleAndPersist(){
@@ -125,22 +138,32 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualInt(2560, tr0:sortNums:get(index: 6, default: 0));
 	}
 
-	Function is testListProcessesContainsSelf(){
-		local Process is proc: ();
-		local Int is selfPid: proc:getPid();
-		local Array of ProcessInfo is procs: proc:listProcesses();
-		Assert:isTrue(procs:length() > 0);
-		local Boolean is foundSelf: false;
-		procs:each(action: local Function(ProcessInfo is p){
-			if { p:pid == selfPid } then {
-				foundSelf: true;
-				if { !Process:isWindows } then {
-					Assert:isTrue(p:user:length() > 0);
-					Assert:isTrue(p:group:length() > 0);
-				}
-			}
-		});
-		Assert:isTrue(foundSelf);
+	## Verifies self-parent tree safety, confirm auto-cancel on PID exit, and tree toggle/select.
+	Function is testProcessTreeSelfParentAndConfirmAutoCancel(){
+		local Array of ProcessInfo is procs: Array([
+			ProcessInfo(pid: 7, ppid: 7, name: 'self-parent', user: 'alice', group: 'alice'),
+			ProcessInfo(pid: 42, ppid: 7, name: 'worker', user: 'alice', group: 'alice')
+		]);
+		local Array of TreeNode is built: ProcessTreeBuilder:build(procs: procs);
+		Assert:areEqualInt(1, built:length());
+		Assert:areEqualString('self-parent', built:get(index: 0, default: TreeNode()):label);
+		Assert:areEqualInt(1, built:get(index: 0, default: TreeNode()):children:length());
+
+		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, myPid: 999, userName: 'alice'));
+		proc:onTreeNodeSelect(node: TreeNode(id: '42', label: 'worker'));
+		Assert:areEqualInt(42, proc:selectedPid():current());
+		proc:terminateSelected();
+		Assert:isTrue(proc:confirmVisible():current());
+
+		# Target PID 42 exits on next snapshot -> pending confirmation auto-cancels.
+		local ProcessSnapshot is nextSnap: (
+			procs: Array([ProcessInfo(pid: 7, ppid: 7, name: 'self-parent', user: 'alice', group: 'alice')]),
+			cpuUs: Array([0]),
+			memKb: Array([1024]),
+			sampledAtMs: 2000
+		);
+		proc:applySnapshot(snap: nextSnap);
+		Assert:isFalse(proc:confirmVisible():current());
 	}
 
 	Function is testSnapshotRefreshPreservesCollapsed(){
@@ -406,13 +429,35 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualString('1 volume · 50.0 GB / 100.0 GB · R 10.0 MB/s · W 5.0 MB/s', disk:summary():current());
 	}
 
-	Function is testLiveDiskListPartitions(){
-		local Disk is disk: ();
-		if { disk:supportsPartitions() } then {
-			local Array of DiskPartition is parts: disk:listPartitions();
-			Assert:isTrue(parts:length() > 0);
-			Assert:isTrue(parts:get(index: 0):totalBytes > 0);
-		}
+	## Verifies DiskCoordinator without I/O support, counter-wrap clamping, and pluralization.
+	Function is testDiskCoordinatorNoIoAndCounterWrap(){
+		local Int is gb: 1073741824;
+		local Array of DiskPartition is twoParts: Array([
+			DiskPartition(device: '/dev/sda1', mount: '/', fsType: 'ext4', totalBytes: 100 * gb, usedBytes: 25 * gb, availBytes: 75 * gb),
+			DiskPartition(device: '/dev/sdb1', mount: '/data', fsType: 'xfs', totalBytes: 200 * gb, usedBytes: 50 * gb, availBytes: 150 * gb)
+		]);
+		local DiskCoordinator is noIo: (diskProvider: FakeDiskProvider(hasIo: false, partitions: twoParts));
+		Assert:isFalse(noIo:hasUnmatchedIo():current());
+		Assert:areEqualInt(2, noIo:volumes():current():length());
+		Assert:isFalse(noIo:volumes():current():get(index: 0, default: DiskVolumeRow()):hasIo);
+		Assert:isTrue(noIo:summary():current():startsWith(prefix: '2 volumes'));
+
+		# Counter wrap (negative delta) clamps to 0.0 MB/s and busy ratio clamps to 1.0.
+		local DiskCoordinator is wrapDisk: (diskProvider: FakeDiskProvider(hasIo: true, partitions: twoParts));
+		wrapDisk:applySnapshot(snap: DiskSnapshot(
+			partitions: twoParts,
+			ioStats: Array([DiskIoStats(device: 'sda', reads: 100, writes: 50, readBytes: 50 * 1048576, writeBytes: 20 * 1048576, ioMs: 500)]),
+			sampledAtMs: 1000
+		));
+		wrapDisk:applySnapshot(snap: DiskSnapshot(
+			partitions: twoParts,
+			ioStats: Array([DiskIoStats(device: 'sda', reads: 10, writes: 5, readBytes: 10 * 1048576, writeBytes: 5 * 1048576, ioMs: 5000)]),
+			sampledAtMs: 2000
+		));
+		local DiskVolumeRow is v0: wrapDisk:volumes():current():get(index: 0, default: DiskVolumeRow());
+		Assert:isTrue(v0:hasIo);
+		Assert:areEqualString('R 0.0 MB/s · W 0.0 MB/s · 0 IOPS', v0:ioRatesText);
+		Assert:isTrue(v0:ioActivityRatio <= 1.0);
 	}
 
 	Function is testProcessFilter(){
@@ -472,6 +517,113 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualInt(-1, FormatUtil:parsePositiveInt(raw: '0'));
 		Assert:areEqualInt(-1, FormatUtil:parsePositiveInt(raw: 'abc'));
 		Assert:areEqualInt(45, FormatUtil:parsePositiveInt(raw: ' 45 '));
+		Assert:areEqualString('8 GB', FormatUtil:formatGbCompactFromKb(kb: 8 * 1048576));
+		Assert:areEqualString('1.5 GB', FormatUtil:formatGbCompactFromKb(kb: 1572864));
+		Assert:areEqualString('2d 1h 5m', FormatUtil:formatUptime(seconds: 2 * 86400 + 3600 + 300));
+	}
+
+	## Verifies Swap arc gauge percentage, fraction labels, and persistence in [ActivityCoordinator].
+	Function is testSwapGaugeAndPersistence(){
+		local FakeSettingsStore is store: (showSwap: false);
+		local ActivityCoordinator is act: (
+			coreCpuProvider: FakeCoreCpuProvider(),
+			memoryProvider: FakeMemoryProvider(),
+			gpuProvider: FakeGpuProvider(),
+			cpuTempProvider: FakeCpuTempProvider(),
+			settingsStore: store
+		);
+		Assert:isFalse(act:showSwap():current());
+		act:toggleSwap();
+		Assert:isTrue(act:showSwap():current());
+		Assert:isTrue(store:savedShowSwap);
+
+		# 8 GB total swap, 1.5 GB used (6.5 GB free) -> 18.75% full, "1.5 GB" / "8 GB"
+		act:applyMemorySnapshot(snap: MemoryStats(
+			totalKb: 16 * 1048576, freeKb: 8 * 1048576, availableKb: 10 * 1048576,
+			buffersKb: 1048576, cachedKb: 1048576,
+			swapTotalKb: 8 * 1048576, swapFreeKb: 6815744
+		));
+		Assert:areEqualString('1.5 GB', act:swapUsedLabel():current());
+		Assert:areEqualString('8 GB', act:swapTotalLabel():current());
+		Assert:isTrue(act:swapUsedPct():current() > 18.0 && act:swapUsedPct():current() < 19.5);
+
+		# Zero swap configured -> 0.0% full, "0.0 GB" / "0 GB"
+		act:applyMemorySnapshot(snap: MemoryStats(
+			totalKb: 16 * 1048576, freeKb: 8 * 1048576, availableKb: 10 * 1048576,
+			buffersKb: 0, cachedKb: 0, swapTotalKb: 0, swapFreeKb: 0
+		));
+		Assert:areEqualString('0.0 GB', act:swapUsedLabel():current());
+		Assert:areEqualString('0 GB', act:swapTotalLabel():current());
+	}
+
+	## Verifies [SystemNetworkCoordinator] host metadata, uptime/load, unstacked RX/TX rates, and wrap safety.
+	Function is testSystemNetworkCoordinatorHostAndRates(){
+		local FakeSystemNetworkProvider is prov: (
+			status: HostStatus(uptimeSec: 3665, load1: '0.45', load5: '0.32', load15: '0.28'),
+			ifaces: Array([
+				NetInterfaceStats(name: 'enp5s0', rxBytes: 10 * 1048576, txBytes: 5 * 1048576, isUp: true, speedMbps: 1000)
+			])
+		);
+		local HardwareInfo is hw: (
+			cpuModel: 'AMD Ryzen 9',
+			gpuModel: 'Radeon RX',
+			osName: 'Kubuntu 24.04',
+			hostname: 'workstation',
+			kernel: '6.8.0',
+			arch: 'x86_64'
+		);
+		local SystemNetworkCoordinator is sn: (provider: prov, hardwareInfo: hw, refreshMs: 1000);
+		Assert:areEqualString('workstation', sn:hostnameLabel():current());
+		Assert:areEqualString('Kubuntu 24.04', sn:osLabel():current());
+		Assert:areEqualString('6.8.0', sn:kernelLabel():current());
+		Assert:areEqualString('x86_64', sn:archLabel():current());
+		Assert:areEqualString('AMD Ryzen 9', sn:cpuLabel():current());
+		Assert:areEqualString('Radeon RX', sn:gpuLabel():current());
+		Assert:areEqualString('1h 1m 5s', sn:uptimeLabel():current());
+		Assert:areEqualString('0.45 · 0.32 · 0.28', sn:loadAvgLabel():current());
+
+		# Apply two timed snapshots 1s apart: +2 MB RX, +1 MB TX
+		sn:applySnapshot(snap: NetworkSnapshot(
+			hostStatus: HostStatus(uptimeSec: 3666, load1: '0.50', load5: '0.35', load15: '0.29'),
+			interfaces: Array([
+				NetInterfaceStats(name: 'enp5s0', rxBytes: 10 * 1048576, txBytes: 5 * 1048576, isUp: true, speedMbps: 1000)
+			]),
+			sampledAtMs: 1000
+		));
+		sn:applySnapshot(snap: NetworkSnapshot(
+			hostStatus: HostStatus(uptimeSec: 3667, load1: '0.55', load5: '0.36', load15: '0.30'),
+			interfaces: Array([
+				NetInterfaceStats(name: 'enp5s0', rxBytes: 12 * 1048576, txBytes: 6 * 1048576, isUp: true, speedMbps: 1000)
+			]),
+			sampledAtMs: 2000
+		));
+		Assert:areEqualString('Network · RX 2.0 MB/s · TX 1.0 MB/s', sn:networkTitle():current());
+		local [ChartSeries] is ser: sn:networkSeries():current();
+		Assert:areEqualInt(2, ser:length());
+		Assert:areEqualString('RX', ser:get(index: 0, default: ChartSeries()):name);
+		Assert:areEqualString('TX', ser:get(index: 1, default: ChartSeries()):name);
+		Assert:isTrue(sn:networkMaxMb():current() >= 2.0);
+		local [NetInterfaceRow] is rows: sn:interfaces():current();
+		Assert:areEqualInt(1, rows:length());
+		Assert:areEqualString('Up · 1000 Mbps', rows:get(index: 0, default: NetInterfaceRow()):statusText);
+		Assert:areEqualString('RX 2.0 MB/s · TX 1.0 MB/s', rows:get(index: 0, default: NetInterfaceRow()):ratesText);
+		Assert:isTrue(sn:footerSummary():current():startsWith(prefix: '1 interface'));
+	}
+
+	## Verifies [ShellCoordinator] refresh callback invocation and invalid persisted setting fallbacks.
+	Function is testShellRefreshCallbackAndInvalidDefaults(){
+		local FakeSettingsStore is store: (selectedTab: 99, refreshMs: 12345);
+		local Int is callbackMs: 0;
+		local ShellCoordinator is shell: (
+			store: store,
+			onRefreshMsChanged: local Function(Int is ms){ callbackMs: ms; }
+		);
+		Assert:areEqualInt(2, shell:selectedTab():current());
+		Assert:areEqualInt(1000, shell:refreshRateMs());
+		shell:onRefreshRateChange(idx: 0);
+		Assert:areEqualInt(200, callbackMs);
+		shell:onRefreshRateChange(idx: 99);
+		Assert:areEqualInt(200, callbackMs);
 	}
 }
 
@@ -492,12 +644,14 @@ Class of IShellSettingsStore, IActivitySettingsStore is FakeSettingsStore{
 	Int is savedWindowSec: 30;
 	Boolean is showCoreBars: false;
 	Boolean is savedShowCoreBars: false;
-	Int is selectedTab: 0;
-	Int is savedSelectedTab: 0;
+	Int is selectedTab: 2;
+	Int is savedSelectedTab: 2;
 	Boolean is showCpuTemp: false;
 	Boolean is savedShowCpuTemp: false;
 	Boolean is tempUnitF: false;
 	Boolean is savedTempUnitF: false;
+	Boolean is showSwap: false;
+	Boolean is savedShowSwap: false;
 
 	replace Function of ThemePreset is loadThemePreset(){ preset }
 
@@ -528,6 +682,10 @@ Class of IShellSettingsStore, IActivitySettingsStore is FakeSettingsStore{
 	replace Function of Boolean is loadTempUnitF(){ tempUnitF }
 
 	replace Function is saveTempUnitF(Boolean is useF){ savedTempUnitF: useF; }
+
+	replace Function of Boolean is loadShowSwap(){ showSwap }
+
+	replace Function is saveShowSwap(Boolean is shown){ savedShowSwap: shown; }
 }
 
 Class of ICpuTempProvider is FakeCpuTempProvider{
@@ -645,4 +803,22 @@ Class of IGpuProvider is FakeGpuProvider{
 	GpuStats is snap: ();
 
 	replace Function of GpuStats is sample(){ snap }
+}
+
+## In-memory fake [ISystemNetworkProvider] for headless [SystemNetworkCoordinator] tests.
+Class of ISystemNetworkProvider is FakeSystemNetworkProvider{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+
+	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['base', 'sys', [HostStatus, NetInterfaceStats]],
+		['specLangSpectate', 'coordinator', 'interfaces', ISystemNetworkProvider]
+	];
+
+	HostStatus is status: ();
+	Array of NetInterfaceStats is ifaces: Array();
+
+	replace Function of HostStatus is hostStatus(){ status }
+
+	replace Function of Array of NetInterfaceStats is network(){ ifaces }
 }

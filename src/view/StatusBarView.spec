@@ -44,6 +44,7 @@ Class is StatusBarView{
 			onClick: shell:openAbout
 		);
 		return Bar(
+			centerText: shell:shortcutHint(),
 			leftWidgets: Array([
 				ImageSvg(svg: shell:refreshIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true) as Node,
 				SelectDropdown(

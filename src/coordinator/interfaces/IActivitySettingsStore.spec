@@ -44,4 +44,14 @@ Interface is IActivitySettingsStore{
 	##
 	## @param useF: `true` for Fahrenheit, `false` for Celsius.
 	Function is saveTempUnitF(Boolean is useF);
+
+	## Loads whether the Swap usage arc gauge is shown, defaulting to `false`.
+	##
+	## @return: `true` if the Swap gauge should be visible.
+	Function of Boolean is loadShowSwap();
+
+	## Persists whether the Swap usage arc gauge is [shown].
+	##
+	## @param shown: Visibility state to persist.
+	Function is saveShowSwap(Boolean is shown);
 }

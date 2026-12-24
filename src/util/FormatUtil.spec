@@ -36,6 +36,34 @@ Class is FormatUtil{
 		return FormatUtil:formatGbFromBytes(bytes: safeKb * 1024);
 	}
 
+	## Formats [kb] (KiB) in GiB, omitting `.0` on whole numbers (`'8 GB'`, `'1.3 GB'`).
+	##
+	## @param kb: Size in KiB (negative values are clamped to `0`).
+	## @return: Compact GiB string labeled `'GB'`.
+	held Function of String is formatGbCompactFromKb(Int is kb){
+		local Int is b: if { kb < 0 } then { 0 } else { kb * 1024 };
+		local Int is gb: b / 1073741824;
+		local Int is tenths: ((b % 1073741824) * 10) / 1073741824;
+		if { tenths == 0 } then { return "{{gb}} GB"; }
+		return "{{gb}}.{{tenths}} GB";
+	}
+
+	## Formats a duration in whole seconds as a compact uptime string (e.g. `'2d 4h 15m'`).
+	##
+	## @param seconds: Elapsed uptime in seconds (negative values are clamped to `0`).
+	## @return: Human-readable uptime string.
+	held Function of String is formatUptime(Int is seconds){
+		local Int is s: if { seconds < 0 } then { 0 } else { seconds };
+		local Int is days: s / 86400;
+		local Int is hours: (s % 86400) / 3600;
+		local Int is mins: (s % 3600) / 60;
+		local Int is secs: s % 60;
+		if { days > 0 } then { return "{{days}}d {{hours}}h {{mins}}m"; }
+		if { hours > 0 } then { return "{{hours}}h {{mins}}m {{secs}}s"; }
+		if { mins > 0 } then { return "{{mins}}m {{secs}}s"; }
+		return "{{secs}}s";
+	}
+
 	## Formats [kb] (KiB) as `'X.Y MB'` when `>= 1024`, otherwise `'X KB'`.
 	##
 	## @param kb: Size in KiB.

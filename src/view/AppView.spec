@@ -11,8 +11,12 @@ Class of SuitView is AppView{
 		['base', 'suit', ISuitDialog],
 		['base', 'suit', 'layout', [Column, Node, Padding, ZStack]],
 		['base', 'wardrobe', AboutDialog],
-		['specLangSpectate', 'coordinator', 'interfaces', [IActivityCoordinator, IDiskCoordinator, IProcessCoordinator, IShellCoordinator]],
-		['specLangSpectate', 'view', [ActivityMonitorView, DiskStatusView, ProcessGridView, ProcessTreeView, StatusBarView]]
+		['specLangSpectate', 'coordinator', 'interfaces', [
+			IActivityCoordinator, IDiskCoordinator, IProcessCoordinator, IShellCoordinator, ISystemNetworkCoordinator
+		]],
+		['specLangSpectate', 'view', [
+			ActivityMonitorView, DiskStatusView, ProcessGridView, ProcessTreeView, StatusBarView, SystemNetworkView
+		]]
 	];
 
 	## Shell coordination contract (tabs, refresh rate, theme, About dialog).
@@ -23,24 +27,29 @@ Class of SuitView is AppView{
 	IDiskCoordinator is disk;
 	## Activity Monitor coordination contract (CPU, Memory, GPU, temperature charts).
 	IActivityCoordinator is activity;
+	## System & Network coordination contract (host details, RX/TX chart, interfaces).
+	ISystemNetworkCoordinator is sysNet;
 	local Array of ISuitDialog is appDialogs: Array();
 
-	## Initializes [AppView] with its four narrow coordinator interfaces.
+	## Initializes [AppView] with its five narrow coordinator interfaces.
 	##
 	## @param shell: Shell coordination contract.
 	## @param proc: Process coordination contract.
 	## @param disk: Disk Status coordination contract.
 	## @param activity: Activity Monitor coordination contract.
+	## @param sysNet: System & Network coordination contract.
 	replace Function is init(
 		IShellCoordinator is shell,
 		IProcessCoordinator is proc,
 		IDiskCoordinator is disk,
-		IActivityCoordinator is activity
+		IActivityCoordinator is activity,
+		ISystemNetworkCoordinator is sysNet
 	){
 		:shell: shell;
 		:proc: proc;
 		:disk: disk;
 		:activity: activity;
+		:sysNet: sysNet;
 		appDialogs:add(item: AboutDialog(open: shell:aboutOpen()));
 	}
 
@@ -56,7 +65,8 @@ Class of SuitView is AppView{
 				ProcessTreeView:build(proc: proc),
 				ProcessGridView:build(proc: proc),
 				ActivityMonitorView:build(activity: activity),
-				DiskStatusView:build(disk: disk)
+				DiskStatusView:build(disk: disk),
+				SystemNetworkView:build(sysNet: sysNet)
 			])
 		);
 		local Node is body: Column(

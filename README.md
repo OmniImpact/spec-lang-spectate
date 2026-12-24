@@ -9,8 +9,10 @@ For the full deep-dive (threading model, reactive data flow, charting & overlap 
 ## Highlights
 
 - **Process Tree & Process Grid** — Live parent/child process hierarchy (`autoFitOnResize`) and sortable process table with numeric sort keys, CPU load tint bands (`0.1–2%`, `2–20%`, `20%+`), User/System scope filtering, case-insensitive Levenshtein fuzzy search, and OS-aware process controls (`Pause`, `Resume`, `Interrupt`, `Reload`, `Terminate`, `Kill`) with self-target protection.
-- **Activity Monitor** — Real-time stacked per-core CPU chart (with chroma-weighted `TINT_BLEND` overlap compositing), toggleable per-core bar chart, CPU package temperature arc gauge (`°C`/`°F`), stacked Memory chart (Used / Buffers / Cached in GB), side-by-side GPU Usage + GPU Memory charts, and a configurable rolling history window (`5s–3600s`).
+- **Activity Monitor** — Real-time stacked per-core CPU chart (backed by `SystemStats:coreCpu()` ABI with chroma-weighted `TINT_BLEND` overlap compositing), toggleable per-core bar chart, CPU package temperature arc gauge (`°C`/`°F`), stacked Memory chart (Used / Buffers / Cached in GB) with a toggleable Swap fraction arc gauge (`used / total`), side-by-side GPU Usage + GPU Memory charts, and a configurable rolling history window (`5s–3600s`).
 - **Disk Status** — Mounted partition capacity cards with matched block-device I/O throughput, IOPS, and busy ratios grouped inline, plus unmatched devices and a storage summary footer.
+- **System & Network** — Host identity and live vitals (Hostname, OS, Kernel, Arch, CPU, GPU, Uptime, Load Averages), unstacked RX/TX network throughput chart (`LineLayer` with `BLEND` overlap compositing and color-coded legend), and live network interface cards.
+- **Context-Sensitive Keyboard Shortcuts** — Centered in the bottom status bar and driven reactively by `IShellCoordinator:shortcutHint()`.
 - **Pure CIMV Architecture** — Every View in [`src/view/`](src/view/README.md) is 100% pure declarative Spec: zero `if`/`match`/loops, zero `SignalBag`s, zero inline logic closures, zero file/OS I/O, and zero concrete coordinator imports.
 
 ---
@@ -27,24 +29,24 @@ flowchart LR
 
     subgraph Views["Pure Declarative Views (src/view/)"]
         AppView["AppView (SuitView)"]
-        TabViews["ProcessTreeView / ProcessGridView / ActivityMonitorView / DiskStatusView / StatusBarView"]
+        TabViews["ProcessTreeView / ProcessGridView / ActivityMonitorView / DiskStatusView / SystemNetworkView / StatusBarView"]
     end
 
     subgraph Interfaces["Narrow Contracts (src/coordinator/interfaces/)"]
-        CoordIfaces["IShellCoordinator / IProcessCoordinator / IActivityCoordinator / IDiskCoordinator"]
-        Ports["IProcessProvider / IDiskProvider / ICoreCpuProvider / IMemoryProvider / IGpuProvider / ICpuTempProvider / IShellSettingsStore / IActivitySettingsStore"]
+        CoordIfaces["IShellCoordinator / IProcessCoordinator / IActivityCoordinator / IDiskCoordinator / ISystemNetworkCoordinator"]
+        Ports["IProcessProvider / IDiskProvider / ICoreCpuProvider / IMemoryProvider / IGpuProvider / ICpuTempProvider / ISystemNetworkProvider / IShellSettingsStore / IActivitySettingsStore"]
     end
 
     subgraph Coordinators["Coordinators (src/coordinator/)"]
-        Coords["ShellCoordinator / ProcessCoordinator / ActivityCoordinator / DiskCoordinator"]
+        Coords["ShellCoordinator / ProcessCoordinator / ActivityCoordinator / DiskCoordinator / SystemNetworkCoordinator"]
     end
 
     subgraph Models["Pure Models (src/model/)"]
-        ModelTypes["ProcessSnapshot / CoreCpuSnapshot / DiskSnapshot / DiskVolumeRow / DiskIoRow"]
+        ModelTypes["ProcessSnapshot / CoreCpuSnapshot / DiskSnapshot / NetworkSnapshot / DiskVolumeRow / DiskIoRow / NetInterfaceRow"]
     end
 
     subgraph Adapters["OS & Storage Adapters (src/util/)"]
-        SysAdapters["SystemProcessProvider / SystemDiskProvider / SystemCoreCpuReader / SystemMemoryProvider / SystemGpuProvider / SystemCpuTempProvider / AppConfigStore"]
+        SysAdapters["SystemProcessProvider / SystemDiskProvider / SystemCoreCpuReader / SystemMemoryProvider / SystemGpuProvider / SystemCpuTempProvider / SystemNetworkProvider / AppConfigStore"]
     end
 
     Main -->|"wires"| AppView
@@ -79,7 +81,7 @@ Run from the root of `spec-lang-spectate`:
 # Build and run
 ../spec-lang/bin/specbuild -c spec-lang-spectate.json run
 
-# Run headless unit tests (18 tests)
+# Run headless unit tests (21 tests)
 ../spec-lang/bin/specunit -s ../spec-lang/bin/spec -S src -t tests -g specLangSpectate
 
 # Lint all source and test files (0 warnings, 0 notices)

@@ -12,10 +12,11 @@ Stateless formatting/matching helpers, domain enums, asset loader, and concrete 
 - [`AppConfigStore`](AppConfigStore.spec) — Implements [`IShellSettingsStore`](../coordinator/interfaces/IShellSettingsStore.spec) and [`IActivitySettingsStore`](../coordinator/interfaces/IActivitySettingsStore.spec) using `base:data:AppConfig` (`settings.json`).
 - [`SystemProcessProvider`](SystemProcessProvider.spec) — Implements [`IProcessProvider`](../coordinator/interfaces/IProcessProvider.spec) via `base:sys:Process`.
 - [`SystemDiskProvider`](SystemDiskProvider.spec) — Implements [`IDiskProvider`](../coordinator/interfaces/IDiskProvider.spec) via `base:sys:Disk`.
-- [`SystemCoreCpuReader`](SystemCoreCpuReader.spec) — Implements [`ICoreCpuProvider`](../coordinator/interfaces/ICoreCpuProvider.spec) by reading per-core counters from `/proc/stat` on Linux.
+- [`SystemCoreCpuReader`](SystemCoreCpuReader.spec) — Implements [`ICoreCpuProvider`](../coordinator/interfaces/ICoreCpuProvider.spec) via `base:sys:SystemStats:coreCpu()`.
 - [`SystemMemoryProvider`](SystemMemoryProvider.spec) — Implements [`IMemoryProvider`](../coordinator/interfaces/IMemoryProvider.spec) via `base:sys:SystemStats`.
 - [`SystemGpuProvider`](SystemGpuProvider.spec) — Implements [`IGpuProvider`](../coordinator/interfaces/IGpuProvider.spec) via `base:sys:SystemStats`.
 - [`SystemCpuTempProvider`](SystemCpuTempProvider.spec) — Implements [`ICpuTempProvider`](../coordinator/interfaces/ICpuTempProvider.spec) via `base:sys:SystemStats`.
+- [`SystemNetworkProvider`](SystemNetworkProvider.spec) — Implements [`ISystemNetworkProvider`](../coordinator/interfaces/ISystemNetworkProvider.spec) via `base:sys:SystemStats:hostStatus()` and `SystemStats:network()`.
 
 ### Stateless Helpers & Asset Loading
 - [`FormatUtil`](FormatUtil.spec) — Tenths, GiB, KiB/MiB, MB/s throughput formatting and positive integer/PID parsing.

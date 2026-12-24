@@ -50,6 +50,26 @@ Interface is IActivityCoordinator{
 	## @return: Reactive text emitter of the formatted temperature.
 	Function of TextEmitter is cpuTempLabel();
 
+	## Emits whether the Swap usage arc gauge is visible beside the Memory chart.
+	##
+	## @return: Reactive boolean emitter for Swap gauge visibility.
+	Function of BoolEmitter is showSwap();
+
+	## Emits current Swap usage percentage (`0.0..100.0`) for the Swap arc gauge.
+	##
+	## @return: Reactive float emitter of Swap fill percentage.
+	Function of FloatEmitter is swapUsedPct();
+
+	## Emits formatted used Swap text for the top of the gauge fraction (e.g. `'1.3 GB'`).
+	##
+	## @return: Reactive text emitter of used Swap capacity.
+	Function of TextEmitter is swapUsedLabel();
+
+	## Emits formatted total Swap text for the bottom of the gauge fraction (e.g. `'8 GB'`).
+	##
+	## @return: Reactive text emitter of total Swap capacity.
+	Function of TextEmitter is swapTotalLabel();
+
 	## Emits immutable per-core [ChartSeries] snapshots for the stacked-line chart.
 	##
 	## @return: Reactive list emitter of per-core CPU series.
@@ -130,6 +150,11 @@ Interface is IActivityCoordinator{
 	## @return: SVG source string.
 	Function of String is flameIcon();
 
+	## Returns the pre-loaded SVG markup for the Swap gauge toggle icon.
+	##
+	## @return: SVG source string.
+	Function of String is swapIcon();
+
 	## Toggles the history-window duration popover.
 	Function is toggleWindowPopover();
 
@@ -157,4 +182,7 @@ Interface is IActivityCoordinator{
 
 	## Toggles the CPU temperature display unit between Celsius and Fahrenheit.
 	Function is toggleTempUnit();
+
+	## Toggles the Swap usage arc gauge visibility beside the Memory chart.
+	Function is toggleSwap();
 }

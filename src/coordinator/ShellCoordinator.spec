@@ -12,11 +12,19 @@ Class of IShellCoordinator is ShellCoordinator{
 		['specLangSpectate', 'util', [MonitorIcons, MonitorTab, RefreshRate]]
 	];
 
+	local [MonitorTab] is tabs: [
+		MonitorTab:PROCESS_TREE,
+		MonitorTab:PROCESS_GRID,
+		MonitorTab:ACTIVITY_MONITOR,
+		MonitorTab:DISK_STATUS,
+		MonitorTab:SYSTEM_NETWORK
+	];
 	local [String] is titles: [
 		MonitorTab:PROCESS_TREE:value(),
 		MonitorTab:PROCESS_GRID:value(),
 		MonitorTab:ACTIVITY_MONITOR:value(),
-		MonitorTab:DISK_STATUS:value()
+		MonitorTab:DISK_STATUS:value(),
+		MonitorTab:SYSTEM_NETWORK:value()
 	];
 	local [RefreshRate] is rates: [
 		RefreshRate:FAST_200,
@@ -29,7 +37,7 @@ Class of IShellCoordinator is ShellCoordinator{
 	local IShellSettingsStore is store;
 	local Function(Int) is onRefreshMsChanged: local Function(Int is _ms){};
 	local StringListEmitter is tabTitlesEm: (initial: titles);
-	local IntEmitter is selectedTabEm: (initial: 0);
+	local IntEmitter is selectedTabEm: (initial: 2);
 	local StringListEmitter is refreshRateOptionsEm: (initial: ShellCoordinator:buildRateLabels(list: rates));
 	local IntEmitter is refreshRateIndexEm: (initial: ShellCoordinator:indexForRateMs(list: rates, targetMs: RefreshRate:NORMAL_1S:value()));
 	local EnumEmitter of ThemePreset is themePresetEm: (initial: ThemePreset:LIGHT);
@@ -37,6 +45,17 @@ Class of IShellCoordinator is ShellCoordinator{
 	local BoolEmitter is isDarkThemeEm: (initial: false);
 	local BoolEmitter is isLightThemeEm: (initial: true);
 	local BoolEmitter is aboutOpenEm: (initial: false);
+	local TextEmitter is shortcutHintEm: (initial: ShellCoordinator:hintForTab(tab: MonitorTab:ACTIVITY_MONITOR));
+
+	local held Function of String is hintForTab(MonitorTab is tab){
+		return match(on: tab, when: [
+			MonitorTab:PROCESS_TREE:     { 'Del Terminate · Esc Cancel · Ctrl+1–5 Tabs' },
+			MonitorTab:PROCESS_GRID:     { 'Del Terminate · Esc Cancel · Ctrl+1–5 Tabs' },
+			MonitorTab:ACTIVITY_MONITOR: { 'Ctrl+B Cores · Ctrl+T Temp · Ctrl+S Swap · Ctrl+W Window' },
+			MonitorTab:DISK_STATUS:      { 'Ctrl+1–5 Tabs · Ctrl+D Theme' },
+			MonitorTab:SYSTEM_NETWORK:   { 'Ctrl+1–5 Tabs · Ctrl+D Theme' }
+		]);
+	}
 
 	local held Function of String is labelForRate(RefreshRate is rate){
 		return match(on: rate, when: [
@@ -80,6 +99,7 @@ Class of IShellCoordinator is ShellCoordinator{
 		local Int is savedTab: store:loadSelectedTab();
 		if { savedTab >= 0 && savedTab < titles:length() } then {
 			selectedTabEm:emit(value: savedTab);
+			shortcutHintEm:emit(value: ShellCoordinator:hintForTab(tab: tabs:get(index: savedTab, default: MonitorTab:PROCESS_TREE)));
 		}
 	}
 
@@ -105,6 +125,7 @@ Class of IShellCoordinator is ShellCoordinator{
 	replace Function of BoolEmitter is isDarkTheme(){ isDarkThemeEm }
 	replace Function of BoolEmitter is isLightTheme(){ isLightThemeEm }
 	replace Function of BoolEmitter is aboutOpen(){ aboutOpenEm }
+	replace Function of TextEmitter is shortcutHint(){ shortcutHintEm }
 	replace Function of String is sunIcon(){ MonitorIcons:load(path: MonitorIcons:SUN) }
 	replace Function of String is moonIcon(){ MonitorIcons:load(path: MonitorIcons:MOON) }
 	replace Function of String is aboutIcon(){ MonitorIcons:load(path: MonitorIcons:ABOUT) }
@@ -113,6 +134,7 @@ Class of IShellCoordinator is ShellCoordinator{
 	replace Function is onTabChange(Int is idx){
 		if { idx < 0 || idx >= titles:length() } then { return; }
 		selectedTabEm:emit(value: idx);
+		shortcutHintEm:emit(value: ShellCoordinator:hintForTab(tab: tabs:get(index: idx, default: MonitorTab:PROCESS_TREE)));
 		store:saveSelectedTab(index: idx);
 	}
 

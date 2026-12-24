@@ -32,6 +32,10 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local BoolEmitter is centerTempEm: (initial: false);
 	local FloatEmitter is cpuTempCEm: (initial: 0.0);
 	local TextEmitter is cpuTempLabelEm: (initial: '--.-°C');
+	local BoolEmitter is showSwapEm: (initial: false);
+	local FloatEmitter is swapUsedPctEm: (initial: 0.0);
+	local TextEmitter is swapUsedLblEm: (initial: '0.0 GB');
+	local TextEmitter is swapTotalLblEm: (initial: '0 GB');
 	local Boolean is tempUnitF: false;
 	local Float is lastTempC: -1.0;
 	local ListEmitter of ChartSeries is cpuSeriesEm: ();
@@ -95,6 +99,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		showCpuTempEm:emit(value: settingsStore:loadShowCpuTemp());
 		centerTempEm:emit(value: showCpuTempEm:current() && !showCoreBarsEm:current());
 		tempUnitF: settingsStore:loadTempUnitF();
+		showSwapEm:emit(value: settingsStore:loadShowSwap());
 		if { hardwareInfo:osName:length() > 0 } then {
 			summaryEm:emit(value: hardwareInfo:osName);
 		}
@@ -284,6 +289,14 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		trimArray(arr: memUsedHist, cap: cap);
 		trimArray(arr: memBuffersHist, cap: cap);
 		trimArray(arr: memCachedHist, cap: cap);
+		local Int is swapTot: snap:swapTotalKb;
+		local Int is swapUsed: swapTot - snap:swapFreeKb;
+		if { swapUsed < 0 } then { swapUsed: 0; }
+		local Float is swapPct: if { swapTot > 0 } then { ((swapUsed as Float) * 100.0) / (swapTot as Float) } else { 0.0 };
+		if { swapPct > 100.0 } then { swapPct: 100.0; }
+		swapUsedPctEm:emit(value: swapPct);
+		swapUsedLblEm:emit(value: FormatUtil:formatGbFromKb(kb: swapUsed));
+		swapTotalLblEm:emit(value: FormatUtil:formatGbCompactFromKb(kb: swapTot));
 		publishMemoryCharts();
 	}
 
@@ -360,6 +373,10 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	replace Function of BoolEmitter is centerTempGauge(){ centerTempEm }
 	replace Function of FloatEmitter is cpuTempC(){ cpuTempCEm }
 	replace Function of TextEmitter is cpuTempLabel(){ cpuTempLabelEm }
+	replace Function of BoolEmitter is showSwap(){ showSwapEm }
+	replace Function of FloatEmitter is swapUsedPct(){ swapUsedPctEm }
+	replace Function of TextEmitter is swapUsedLabel(){ swapUsedLblEm }
+	replace Function of TextEmitter is swapTotalLabel(){ swapTotalLblEm }
 	replace Function of ListEmitter of ChartSeries is cpuSeries(){ cpuSeriesEm }
 	replace Function of ListEmitter of Float is cpuCoreBars(){ cpuCoreBarsEm }
 	replace Function of ListEmitter of ChartSeries is memorySeries(){ memSeriesEm }
@@ -376,6 +393,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	replace Function of FloatEmitter is gpuMemoryMaxGb(){ gpuMemMaxGbEm }
 	replace Function of String is coreBarsIcon(){ MonitorIcons:load(path: MonitorIcons:CORE_BARS) }
 	replace Function of String is flameIcon(){ MonitorIcons:load(path: MonitorIcons:FLAME) }
+	replace Function of String is swapIcon(){ MonitorIcons:load(path: MonitorIcons:SWAP) }
 
 	replace Function is toggleWindowPopover(){
 		local Boolean is next: !popoverOpenEm:current();
@@ -430,5 +448,11 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		tempUnitF: !tempUnitF;
 		settingsStore:saveTempUnitF(useF: tempUnitF);
 		emitTempLabel();
+	}
+
+	replace Function is toggleSwap(){
+		local Boolean is next: !showSwapEm:current();
+		showSwapEm:emit(value: next);
+		settingsStore:saveShowSwap(shown: next);
 	}
 }

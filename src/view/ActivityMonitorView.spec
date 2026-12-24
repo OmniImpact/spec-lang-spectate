@@ -10,7 +10,7 @@ Class is ActivityMonitorView{
 		['base', 'chart', 'layer', [AnnotationLayer, GridLayer]],
 		['base', 'chart', 'layer', 'graph', [ArcGaugeLayer, BarLayer, LineOverlapMode, StackedLineLayer]],
 		['base', 'scrap', Button],
-		['base', 'stitch', [Bar, Chart, Clickable, GroupBox, ImageSvg, Label, Panel, TextInput]],
+		['base', 'stitch', [Bar, Chart, Clickable, GroupBox, ImageSvg, Label, Line, Panel, TextInput]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
 		['specLangSpectate', 'coordinator', 'interfaces', IActivityCoordinator]
@@ -37,6 +37,20 @@ Class is ActivityMonitorView{
 			onClick: activity:toggleCpuTemp,
 			child: ImageSvg(
 				svg: activity:flameIcon(),
+				widthPt: 13.0,
+				heightPt: 13.0,
+				useTint: true
+			) as Node
+		);
+	}
+
+	local held Function of Node is buildSwapButton(IActivityCoordinator is activity){
+		return Clickable(
+			compact: true,
+			tooltip: 'Toggle Swap usage gauge',
+			onClick: activity:toggleSwap,
+			child: ImageSvg(
+				svg: activity:swapIcon(),
 				widthPt: 13.0,
 				heightPt: 13.0,
 				useTint: true
@@ -202,7 +216,7 @@ Class is ActivityMonitorView{
 		);
 	}
 
-	local held Function of Node is buildMemBox(IActivityCoordinator is activity){
+	local held Function of Node is buildMemBox(IActivityCoordinator is activity, ChartColorRule is coreColorRule){
 		local Chart is memChart: (
 			layers: Array([
 				GridLayer(rows: 2, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' GB') as IChartLayer,
@@ -222,12 +236,59 @@ Class is ActivityMonitorView{
 			plotPadBottomPt: 6.0,
 			minHeightPt: 56.0
 		);
+		local Chart is swapGaugeChart: (
+			layers: Array([
+				ArcGaugeLayer(
+					valueEmitter: activity:swapUsedPct(),
+					colorRule: coreColorRule,
+					showLabel: false,
+					bottomLabel: 'Swap',
+					strokeWidthPt: 8.0,
+					cornerRadiusPt: 2.0
+				) as IChartLayer
+			]),
+			minY: 0.0,
+			maxY: 100.0,
+			plotPadLeftPt: 4.0,
+			plotPadRightPt: 4.0,
+			plotPadTopPt: 4.0,
+			plotPadBottomPt: 16.0,
+			minWidthPt: 92.0,
+			minHeightPt: 78.0,
+			widthPt: 92.0,
+			heightPt: 78.0,
+			showOverlay: false
+		);
+		local Node is swapFraction: Center(
+			child: Padding(
+				top: 6.0,
+				child: Column(
+					gapPt: 1.5,
+					crossAlign: Align:CENTER,
+					children: Array([
+						Label(text: activity:swapUsedLabel(), sizeMultiplier: 0.72, bold: true) as Node,
+						Line(orientation: 0, lengthPt: 38.0, thicknessPt: 1.0) as Node,
+						Label(text: activity:swapTotalLabel(), sizeMultiplier: 0.72, muted: true) as Node
+					])
+				) as Node
+			) as Node
+		);
+		local Node is swapGauge: ZStack(
+			visible: activity:showSwap(),
+			children: Array([swapGaugeChart as Node, swapFraction])
+		);
+		local Node is memRow: Row(
+			gapPt: 6.0,
+			crossAlign: Align:CENTER,
+			flexFlags: Array([true, false]),
+			children: Array([memChart as Node, swapGauge])
+		);
 		local ChartLegend is memLegend: (items: Array([
 			ChartLegendItem(label: 'Used', color: ChartColor:PASSIVE),
 			ChartLegendItem(label: 'Buffers', color: ChartColor:ALERT),
 			ChartLegendItem(label: 'Cached', color: ChartColor:POSITIVE)
 		]));
-		return GroupBox(title: activity:memoryTitle(), titleTrailing: memLegend as Node, paddingPt: 6.0, child: memChart as Node);
+		return GroupBox(title: activity:memoryTitle(), titleTrailing: memLegend as Node, paddingPt: 6.0, child: memRow);
 	}
 
 	local held Function of Node is buildGpuRow(IActivityCoordinator is activity, ChartColorRule is coreColorRule){
@@ -292,7 +353,7 @@ Class is ActivityMonitorView{
 			gapPt: 6.0,
 			flexFlags: Array([true, true]),
 			children: Array([
-				ActivityMonitorView:buildMemBox(activity: activity),
+				ActivityMonitorView:buildMemBox(activity: activity, coreColorRule: coreColorRule),
 				ActivityMonitorView:buildGpuRow(activity: activity, coreColorRule: coreColorRule)
 			])
 		);
@@ -323,7 +384,8 @@ Class is ActivityMonitorView{
 			centerWidgets: Array([winBtn]),
 			rightWidgets: Array([
 				ActivityMonitorView:buildCoreBarButton(activity: activity),
-				ActivityMonitorView:buildTempButton(activity: activity)
+				ActivityMonitorView:buildTempButton(activity: activity),
+				ActivityMonitorView:buildSwapButton(activity: activity)
 			]),
 			drawTopBorder: true,
 			drawBottomBorder: false

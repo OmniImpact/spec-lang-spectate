@@ -12,6 +12,7 @@ Application coordinators owning all mutable state, reactive `base:signal` emitte
 - [`ProcessCoordinator`](ProcessCoordinator.spec) — Implements [`IProcessCoordinator`](interfaces/IProcessCoordinator.spec). Computes per-process CPU% deltas, CPU load tint bands, User/System scoping, case-insensitive Levenshtein fuzzy search, tree collapse preservation, and process-control confirmation workflows via [`IProcessProvider`](interfaces/IProcessProvider.spec).
 - [`ActivityCoordinator`](ActivityCoordinator.spec) — Implements [`IActivityCoordinator`](interfaces/IActivityCoordinator.spec). Maintains bounded rolling histories (`5..600` samples) for per-core CPU, stacked Memory (GB), GPU utilization, GPU VRAM (GB), and CPU package temperature (°C/°F), persisting preferences via [`IActivitySettingsStore`](interfaces/IActivitySettingsStore.spec).
 - [`DiskCoordinator`](DiskCoordinator.spec) — Implements [`IDiskCoordinator`](interfaces/IDiskCoordinator.spec). Groups block-device I/O throughput and busy ratios onto matching mounted partitions, isolates unmatched devices, and computes the storage summary footer via [`IDiskProvider`](interfaces/IDiskProvider.spec).
+- [`SystemNetworkCoordinator`](SystemNetworkCoordinator.spec) — Implements [`ISystemNetworkCoordinator`](interfaces/ISystemNetworkCoordinator.spec). Manages host identity, live uptime and load averages, unstacked RX/TX network throughput series, auto-scaled Y bounds, and per-interface cards via [`ISystemNetworkProvider`](interfaces/ISystemNetworkProvider.spec).
 
 ---
 

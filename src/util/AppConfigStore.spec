@@ -24,6 +24,8 @@ Class of IShellSettingsStore, IActivitySettingsStore is AppConfigStore{
 	held String is KEY_CPU_TEMP: 'showCpuTemp';
 	## JSON key for CPU temperature unit (`true` = Fahrenheit, `false` = Celsius).
 	held String is KEY_TEMP_UNIT_F: 'tempUnitF';
+	## JSON key for Swap usage gauge visibility.
+	held String is KEY_SWAP: 'showSwap';
 	## JSON key for the selected top-level tab index.
 	held String is KEY_SELECTED_TAB: 'selectedTab';
 	## Serialized value representing `ThemePreset:LIGHT`.
@@ -33,7 +35,7 @@ Class of IShellSettingsStore, IActivitySettingsStore is AppConfigStore{
 
 	local AppConfig is cfg: (appName: 'spectate', fileName: 'settings.json');
 
-	local Function is saveKey(String is key, Any is val){
+	local Function is saveKey(String is key, String is val){
 		local Map of Any is obj: cfg:loadMap();
 		obj:set(key: key, value: val);
 		cfg:saveMap(obj: obj);
@@ -68,7 +70,7 @@ Class of IShellSettingsStore, IActivitySettingsStore is AppConfigStore{
 	##
 	## @param ms: Refresh interval in milliseconds.
 	replace Function is saveRefreshRateMs(Int is ms){
-		saveKey(key: AppConfigStore:KEY_REFRESH_MS, val: ms);
+		saveKey(key: AppConfigStore:KEY_REFRESH_MS, val: "{{ms}}");
 	}
 
 	## Loads the saved chart history window length in seconds, defaulting to `30`.
@@ -82,7 +84,7 @@ Class of IShellSettingsStore, IActivitySettingsStore is AppConfigStore{
 	##
 	## @param seconds: Chart history window length in seconds.
 	replace Function is saveChartWindowSec(Int is seconds){
-		saveKey(key: AppConfigStore:KEY_WINDOW_SEC, val: seconds);
+		saveKey(key: AppConfigStore:KEY_WINDOW_SEC, val: "{{seconds}}");
 	}
 
 	## Loads whether the per-core CPU bar chart is shown, defaulting to `false`.
@@ -96,7 +98,7 @@ Class of IShellSettingsStore, IActivitySettingsStore is AppConfigStore{
 	##
 	## @param shown: Visibility state to persist.
 	replace Function is saveShowCoreBars(Boolean is shown){
-		saveKey(key: AppConfigStore:KEY_CORE_BARS, val: shown);
+		saveKey(key: AppConfigStore:KEY_CORE_BARS, val: if { shown } then { 'true' } else { 'false' });
 	}
 
 	## Loads whether the CPU temperature arc gauge is shown, defaulting to `false`.
@@ -110,7 +112,7 @@ Class of IShellSettingsStore, IActivitySettingsStore is AppConfigStore{
 	##
 	## @param shown: Visibility state to persist.
 	replace Function is saveShowCpuTemp(Boolean is shown){
-		saveKey(key: AppConfigStore:KEY_CPU_TEMP, val: shown);
+		saveKey(key: AppConfigStore:KEY_CPU_TEMP, val: if { shown } then { 'true' } else { 'false' });
 	}
 
 	## Loads whether CPU temperature is displayed in Fahrenheit, defaulting to `false`.
@@ -124,20 +126,34 @@ Class of IShellSettingsStore, IActivitySettingsStore is AppConfigStore{
 	##
 	## @param useF: `true` for Fahrenheit, `false` for Celsius.
 	replace Function is saveTempUnitF(Boolean is useF){
-		saveKey(key: AppConfigStore:KEY_TEMP_UNIT_F, val: useF);
+		saveKey(key: AppConfigStore:KEY_TEMP_UNIT_F, val: if { useF } then { 'true' } else { 'false' });
 	}
 
-	## Loads the saved selected tab index, defaulting to `0`.
+	## Loads whether the Swap usage arc gauge is shown, defaulting to `false`.
+	##
+	## @return: `true` if the Swap gauge should be visible.
+	replace Function of Boolean is loadShowSwap(){
+		return cfg:loadMap():getBool(key: AppConfigStore:KEY_SWAP, default: false);
+	}
+
+	## Persists whether the Swap usage arc gauge is [shown].
+	##
+	## @param shown: Visibility state to persist.
+	replace Function is saveShowSwap(Boolean is shown){
+		saveKey(key: AppConfigStore:KEY_SWAP, val: if { shown } then { 'true' } else { 'false' });
+	}
+
+	## Loads the saved selected tab index, defaulting to `2` (Activity Monitor).
 	##
 	## @return: Zero-based tab index.
 	replace Function of Int is loadSelectedTab(){
-		return cfg:loadMap():getInt(key: AppConfigStore:KEY_SELECTED_TAB, default: 0);
+		return cfg:loadMap():getInt(key: AppConfigStore:KEY_SELECTED_TAB, default: 2);
 	}
 
 	## Persists the selected tab [index].
 	##
 	## @param index: Zero-based tab index.
 	replace Function is saveSelectedTab(Int is index){
-		saveKey(key: AppConfigStore:KEY_SELECTED_TAB, val: index);
+		saveKey(key: AppConfigStore:KEY_SELECTED_TAB, val: "{{index}}");
 	}
 }

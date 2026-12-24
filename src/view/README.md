@@ -29,5 +29,6 @@ Every class in `specLangSpectate:view` strictly upholds `ARCHITECTURE-SPEC.md` �
 - [`ProcessConfirmOverlay`](ProcessConfirmOverlay.spec) — Bottom-aligned reactive confirmation `Toast` overlay for process-control actions.
 
 ### Telemetry & Storage Tabs
-- [`ActivityMonitorView`](ActivityMonitorView.spec) — Activity Monitor tab: stacked per-core CPU chart (`LineOverlapMode:TINT_BLEND`), toggleable per-core bar chart, CPU package temperature arc gauge, stacked Memory chart (`LineOverlapMode:BLEND`), side-by-side GPU Usage + GPU Memory charts, and history-window popover.
+- [`ActivityMonitorView`](ActivityMonitorView.spec) — Activity Monitor tab: stacked per-core CPU chart (`LineOverlapMode:TINT_BLEND`), toggleable per-core bar chart, CPU package temperature arc gauge, stacked Memory chart (`LineOverlapMode:BLEND`) with toggleable Swap fraction arc gauge, side-by-side GPU Usage + GPU Memory charts, and history-window popover.
 - [`DiskStatusView`](DiskStatusView.spec) — Disk Status tab: reactive `ListColumn` of partition `GroupBox`es (with embedded matched I/O panels), unmatched "Other Devices" `GroupBox`, and summary footer.
+- [`SystemNetworkView`](SystemNetworkView.spec) — System & Network tab: Host Details `GroupBox`, unstacked RX/TX network chart (`LineLayer` with `BLEND` and `ChartLegend`), reactive `ListColumn` of interface cards, and footer summary.

@@ -108,20 +108,28 @@ sequenceDiagram
   - Toggleable per-core bar chart (`BarLayer` with `80%` "High" annotation) and toggleable CPU package temperature arc gauge (`ArcGaugeLayer`, `20°C–120°C`, alert at `90°C`, warning at `100°C`, concentric circular `°C`/`°F` toggle button).
 - **Memory (lower-upper quarter)**:
   - Stacked GB chart (`Used`, `Buffers`, `Cached`) with color-coded series legend and `LineOverlapMode:BLEND`.
+  - Toggleable **Swap** arc gauge (`ArcGaugeLayer`) positioned to the right of the Memory chart, displaying used/total swap as a non-interactive centered fraction (`1.3 GB` over a divider line over `8 GB`) with persisted visibility (`showSwap`).
 - **GPU Usage & GPU Memory (bottom quarter, side-by-side)**:
   - Dedicated GPU utilization (%) and VRAM (GB) charts with hardware model and VRAM capacity in titles.
 - **Footer & History Window**:
   - Left: host OS name (`HardwareInfo:osName`).
   - Center: configurable history window button (`30s` default, popover accepting `5–3600` seconds) controlling sample capacity `(windowSec * 1000) / refreshMs` clamped to `5..600` samples so memory stays strictly bounded.
-  - Right: toggle buttons for per-core bars and CPU temperature gauge.
+  - Right: toggle buttons for per-core bars, CPU temperature gauge, and Swap gauge.
 
 ### Disk Status (`DiskCoordinator` + `DiskStatusView`)
 - Renders a reactive `base:stitch:ListColumn` of mounted non-pseudo storage partitions (`GroupBox` with mount title, device/filesystem subtitle, capacity progress bar, and usage text).
 - Automatically matches each partition's block device (e.g. `/dev/nvme0n1p2` → `nvme0n1`, `/dev/sda1` → `sda`) to live block-device I/O counters and embeds the matched I/O panel (`visible: vol:hasIo`) directly inside the partition card.
 - Any active block devices without a matching mounted partition appear in an "Other Devices" `GroupBox` (`visible: disk:hasUnmatchedIo()`).
 
-### Application Status Bar & About Dialog (`ShellCoordinator` + `StatusBarView` + `AboutDialog`)
-- Refresh-rate dropdown (`0.2s`–`10s`), Light/Dark theme toggle button, and non-blocking `base:wardrobe:AboutDialog` displaying bundled version metadata, build timestamp, and live process CPU/RSS telemetry.
+### System & Network (`SystemNetworkCoordinator` + `SystemNetworkView`)
+- **Host Details**: 2-column `GroupBox` displaying Hostname, OS, Kernel, Arch, CPU, GPU, live Uptime, and 1/5/15-minute Load Averages.
+- **Network Throughput Chart**: Unstacked multi-series `LineLayer` (`RX` in `ChartColor:PASSIVE`, `TX` in `ChartColor:ALERT`, `LineOverlapMode:BLEND`) with an auto-scaling MB/s Y ceiling and a color-coded `ChartLegend` in the `GroupBox` title bar.
+- **Network Interfaces**: Scrollable `ListColumn` of per-interface cards showing link state/speed (`Up · 1000 Mbps`), live RX/TX MB/s, and cumulative GB totals.
+
+### Application Status Bar & Context-Sensitive Shortcuts (`ShellCoordinator` + `StatusBarView` + `AboutDialog`)
+- Left: refresh-rate dropdown (`0.2s`–`10s`).
+- Center: context-sensitive keyboard shortcut hints (`IShellCoordinator:shortcutHint()`) updating reactively per active tab (`Del`/`Esc` on Process tabs, `Ctrl+B/T/S/W` on Activity Monitor, `Ctrl+1–5` / `Ctrl+D` globally).
+- Right: Light/Dark theme toggle button and non-blocking `base:wardrobe:AboutDialog`.
 
 ---
 
@@ -144,10 +152,11 @@ All OS interactions are isolated behind narrow port interfaces in [`src/coordina
 |---|---|---|---|
 | Process list, CPU/mem, signals | `IProcessProvider` | `SystemProcessProvider` | `base:sys:Process` (Linux `/proc`, macOS `libproc`/signals, Windows Toolhelp/`NtSuspendProcess`) |
 | Partitions & Disk I/O | `IDiskProvider` | `SystemDiskProvider` | `base:sys:Disk` (Linux `/proc/mounts` + `/proc/diskstats`, macOS/Windows best-effort) |
-| Per-core CPU ticks | `ICoreCpuProvider` | `SystemCoreCpuReader` | Linux `/proc/stat` (columns 1..8, excluding double-counted `guest`/`guest_nice`) |
-| System Memory | `IMemoryProvider` | `SystemMemoryProvider` | `base:sys:SystemStats:memory()` |
+| Per-core CPU ticks | `ICoreCpuProvider` | `SystemCoreCpuReader` | `base:sys:SystemStats:coreCpu()` (Linux `/proc/stat` cols 1..8 via `SystemStatsAbi`) |
+| System Memory & Swap | `IMemoryProvider` | `SystemMemoryProvider` | `base:sys:SystemStats:memory()` |
 | GPU Usage & VRAM | `IGpuProvider` | `SystemGpuProvider` | `base:sys:SystemStats:gpu()` |
 | CPU Package Temp | `ICpuTempProvider` | `SystemCpuTempProvider` | `base:sys:SystemStats:cpuTempC()` |
+| Host Vitals & Network | `ISystemNetworkProvider` | `SystemNetworkProvider` | `base:sys:SystemStats:hostStatus()` & `SystemStats:network()` |
 | Persisted Settings | `IShellSettingsStore`, `IActivitySettingsStore` | `AppConfigStore` | `base:data:AppConfig` (`spectate/settings.json`) |
 
 ---
@@ -164,8 +173,8 @@ User preferences are split along **Interface Segregation** boundaries:
 ## 7. Headless Testing Strategy
 
 Because every View is pure and every OS dependency sits behind an `Interface`, **100% of application behavior is tested headlessly in [`tests/MainTest.spec`](tests/MainTest.spec)** without creating a window or GPU context:
-- 7 in-memory fakes (`FakeSettingsStore`, `FakeDiskProvider`, `FakeCpuTempProvider`, `FakeProcessProvider`, `FakeCoreCpuProvider`, `FakeMemoryProvider`, `FakeGpuProvider`).
-- 18 unit tests covering tab state, theme/settings persistence, refresh rates, process tree hierarchy & collapse preservation, CPU load tint bands, OS action capability masks & confirmation workflows, Levenshtein fuzzy search, User/System filter scoping, Activity Monitor history window/core bars/Memory/GPU/CPU temp, Disk Status partition-to-I/O grouping, and `FormatUtil` edge cases.
+- 8 in-memory fakes (`FakeSettingsStore`, `FakeDiskProvider`, `FakeCpuTempProvider`, `FakeProcessProvider`, `FakeCoreCpuProvider`, `FakeMemoryProvider`, `FakeGpuProvider`, `FakeSystemNetworkProvider`).
+- 21 deterministic headless unit tests (zero live-OS dependencies) covering all 5 tabs, context-sensitive shortcut hints, theme/settings persistence, refresh rate callbacks, process tree hierarchy & self-parent safety, CPU load tint bands, OS action capabilities & confirmation auto-cancel, fuzzy search, User/System filter scoping, Activity Monitor history/core bars/Memory/Swap gauge/GPU/CPU temp, Disk Status grouping & counter-wrap clamping, System & Network host vitals & unstacked RX/TX deltas, and `FormatUtil` edge cases.
 
 Run the suite with:
 ```bash
