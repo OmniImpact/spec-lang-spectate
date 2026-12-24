@@ -6,7 +6,7 @@ Class is MonitorIcons{
 	replace [String] is namespace: ['specLangSpectate', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [Bundle, File]]
+		['base', 'sys', [Bundle, File, ProcessAction]]
 	];
 
 	held String is APP_ICON: 'resources/icons/app-icon.svg';
@@ -21,6 +21,19 @@ Class is MonitorIcons{
 	held String is INTERRUPT: 'resources/icons/interrupt.svg';
 	held String is RELOAD: 'resources/icons/reload.svg';
 	held Bundle is bundle: ();
+
+	## Returns the SVG source for process [action].
+	held Function of String is forProcessAction(ProcessAction is action){
+		local String is path: match(on: action, when: [
+			ProcessAction:PAUSE:     { MonitorIcons:PAUSE },
+			ProcessAction:RESUME:    { MonitorIcons:RESUME },
+			ProcessAction:TERMINATE: { MonitorIcons:STOP },
+			ProcessAction:INTERRUPT: { MonitorIcons:INTERRUPT },
+			ProcessAction:HANGUP:    { MonitorIcons:RELOAD },
+			ProcessAction:KILL:      { MonitorIcons:KILL }
+		]);
+		return MonitorIcons:load(path: path);
+	}
 
 	## Loads SVG source at [path] from the bundle, falling back to the filesystem.
 	held Function of String is load(String is path){

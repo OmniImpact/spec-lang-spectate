@@ -9,6 +9,7 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   SPEC_SKIP_LIBS: ffmpeg
+  SPEC_HOME: ${{ github.workspace }}/spec-lang
 
 jobs:
   build:
