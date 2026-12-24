@@ -225,29 +225,33 @@ Class of IAppCoordinator is AppCoordinator{
 		local Boolean is showAll: processFilterIndexEm:current() == 1 || currentUser:length() == 0;
 		local String is query: searchQueryEm:current();
 		local Array of ProcessInfo is filteredProcs: Array();
+		local Int is scopeCount: 0;
 		local Int is totalCpuTenths: 0;
 		local Int is totalMemKb: 0;
 		local [ProcessGridRow] is gridRows: [];
 		times lastSnap:procs:length() { (Int is i)
 			local ProcessInfo is p: lastSnap:procs:get(index: i);
 			local Boolean is scopeOk: showAll || p:user == currentUser;
-			if { scopeOk && ProcessMatcher:matches(proc: p, query: query) } then {
-				filteredProcs:add(item: p);
+			if { scopeOk } then {
 				local String is pidKey: p:pid as String;
 				local Int is curMemKb: lastSnap:memKb:get(index: i, default: 0);
 				local Int is cpuTenths: lastCpuTenthsByPid:get(key: pidKey, default: 0);
+				scopeCount: scopeCount + 1;
 				totalCpuTenths: totalCpuTenths + cpuTenths;
 				totalMemKb: totalMemKb + curMemKb;
-				local String is cpuStr: "{{formatTenths(tenths: cpuTenths)}}%";
-				local String is memStr: formatMemoryKb(kb: curMemKb);
-				gridRows:push(item: ProcessGridRow(
-					cells: Array([pidKey, p:name, p:user, p:group, p:ppid as String, cpuStr, memStr]),
-					pid: p:pid,
-					ppid: p:ppid,
-					cpuTenths: cpuTenths,
-					memKb: curMemKb,
-					rowTintKind: cpuTintKind(cpuTenths: cpuTenths)
-				));
+				if { ProcessMatcher:matches(proc: p, query: query) } then {
+					filteredProcs:add(item: p);
+					local String is cpuStr: "{{formatTenths(tenths: cpuTenths)}}%";
+					local String is memStr: formatMemoryKb(kb: curMemKb);
+					gridRows:push(item: ProcessGridRow(
+						cells: Array([pidKey, p:name, p:user, p:group, p:ppid as String, cpuStr, memStr]),
+						pid: p:pid,
+						ppid: p:ppid,
+						cpuTenths: cpuTenths,
+						memKb: curMemKb,
+						rowTintKind: cpuTintKind(cpuTenths: cpuTenths)
+					));
+				}
 			}
 		}
 		local Array of TreeNode is roots: ProcessTreeBuilder:build(procs: filteredProcs, collapsedIds: collapsedIds);
@@ -258,7 +262,7 @@ Class of IAppCoordinator is AppCoordinator{
 		procTreeRootsEm:emit(value: rootList);
 		if { totalCpuTenths > 1000 } then { totalCpuTenths: 1000; }
 		procGridRowsEm:emit(value: gridRows);
-		processSummaryEm:emit(value: "{{filteredProcs:length()}} · {{formatTenths(tenths: totalCpuTenths)}}% CPU · {{formatTotalGb(totalKb: totalMemKb)}}");
+		processSummaryEm:emit(value: "{{scopeCount}} · {{formatTenths(tenths: totalCpuTenths)}}% CPU · {{formatTotalGb(totalKb: totalMemKb)}}");
 	}
 
 	local Function of String is formatMemoryKb(Int is kb){

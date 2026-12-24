@@ -271,10 +271,11 @@ Class of SpecUnitTest is MainTest{
 		local AppCoordinator is coord: (store: FakeSettingsStore(), processProvider: FakeProcessProvider(procs: procs), coreCount: 1);
 		Assert:areEqualInt(3, coord:processGridRows():current():length());
 
-		# Case-insensitive substring
+		# Case-insensitive substring (summary count stays at scope total 3)
 		coord:onSearchQueryChange(query: 'SPEC');
 		Assert:areEqualInt(1, coord:processGridRows():current():length());
 		Assert:areEqualString('spectate', coord:processGridRows():current():get(index: 0, default: ProcessGridRow()):cells:get(index: 1, default: ''));
+		Assert:areEqualString('3 · 0.0% CPU · 0.0 GB', coord:processSummary():current());
 
 		# Typo matched via Levenshtein distance
 		coord:onSearchQueryChange(query: 'spctat');

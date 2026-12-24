@@ -109,7 +109,8 @@ Class of SuitView is AppView{
 					text: coord:searchQuery(),
 					placeholder: 'Filter...',
 					clearable: true,
-					minWidthPt: 130.0,
+					minWidthPt: 100.0,
+					maxWidthPt: 170.0,
 					heightPt: 18.0,
 					tooltip: 'Filter processes by name, PID, or user (fuzzy)',
 					onChange: coord:onSearchQueryChange
@@ -217,6 +218,7 @@ Class of SuitView is AppView{
 			showColumnLeaders: true,
 			showBorder: true,
 			showBackground: true,
+			autoFitOnResize: true,
 			onToggle: coord:onTreeNodeToggle,
 			onSelect: coord:onTreeNodeSelect
 		);
