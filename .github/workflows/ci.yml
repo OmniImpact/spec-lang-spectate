@@ -101,11 +101,10 @@ jobs:
             spec-lang/bin/specunit${{ matrix.bin_ext }}
           key: spec-lang-toolchain-${{ matrix.name }}-${{ steps.pin.outputs.sha }}
 
-      - name: Init media submodules and bootstrap spec-lang
+      - name: Bootstrap spec-lang
         if: steps.cache-toolchain.outputs.cache-hit != 'true'
         working-directory: spec-lang
         run: |
-          git submodule update --init --depth 1 third_party/stb third_party/miniaudio
           CLANG=clang ./bootstrap.sh
           ext="${{ matrix.bin_ext }}"
           if [ -n "$ext" ]; then
