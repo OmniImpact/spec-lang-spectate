@@ -51,7 +51,7 @@ Class of IShellCoordinator is ShellCoordinator{
 		return match(on: tab, when: [
 			MonitorTab:PROCESS_TREE:     { 'Del Terminate · Esc Cancel · Ctrl+1–5 Tabs' },
 			MonitorTab:PROCESS_GRID:     { 'Del Terminate · Esc Cancel · Ctrl+1–5 Tabs' },
-			MonitorTab:ACTIVITY_MONITOR: { 'Ctrl+B Cores · Ctrl+T Temp · Ctrl+S Swap · Ctrl+W Window' },
+			MonitorTab:ACTIVITY_MONITOR: { 'Ctrl+B Cores · Ctrl+T Temp · Ctrl+S Swap' },
 			MonitorTab:DISK_STATUS:      { 'Ctrl+1–5 Tabs · Ctrl+D Theme' },
 			MonitorTab:SYSTEM_NETWORK:   { 'Ctrl+1–5 Tabs · Ctrl+D Theme' }
 		]);
