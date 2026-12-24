@@ -8,7 +8,7 @@ Class is ActivityMonitorView{
 	merge [[String]] is using: [
 		['base', 'chart', [ChartAnnotation, ChartColor, ChartColorRule, ChartLegend, ChartLegendItem, ChartThreshold, IChartLayer]],
 		['base', 'chart', 'layer', [AnnotationLayer, GridLayer]],
-		['base', 'chart', 'layer', 'graph', [ArcGaugeLayer, BarLayer, StackedLineLayer]],
+		['base', 'chart', 'layer', 'graph', [ArcGaugeLayer, BarLayer, LineOverlapMode, StackedLineLayer]],
 		['base', 'scrap', Button],
 		['base', 'stitch', [Bar, Chart, Clickable, GroupBox, ImageSvg, Label, Panel, TextInput]],
 		['base', 'struct', Array],
@@ -93,7 +93,8 @@ Class is ActivityMonitorView{
 				StackedLineLayer(
 					seriesEmitter: activity:cpuSeries(),
 					colorRule: coreColorRule,
-					fillAlpha: 77
+					fillAlpha: 77,
+					overlapMode: LineOverlapMode:TINT_BLEND
 				) as IChartLayer
 			]),
 			minY: 0.0,
@@ -210,7 +211,8 @@ Class is ActivityMonitorView{
 					seriesEmitter: activity:memorySeries(),
 					useSeriesColor: true,
 					fillAlpha: 77,
-					unitSuffix: ' GB'
+					unitSuffix: ' GB',
+					overlapMode: LineOverlapMode:BLEND
 				) as IChartLayer
 			]),
 			minY: 0.0,

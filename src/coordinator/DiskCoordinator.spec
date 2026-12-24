@@ -89,6 +89,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 		local String is totW: FormatUtil:formatGbFromBytes(bytes: st:writeBytes);
 		return DiskIoRow(
 			device: st:device,
+			heading: "I/O ({{st:device}})",
 			ratesText: "R {{rStr}} · W {{wStr}} · {{iops}} IOPS",
 			totalsText: "Total: {{totR}} read · {{totW}} written",
 			activityRatio: actRatio
@@ -144,6 +145,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 					usedRatio: p:usedRatio(),
 					hasIo: true,
 					ioDevice: io:device,
+					ioHeading: io:heading,
 					ioRatesText: io:ratesText,
 					ioTotalsText: io:totalsText,
 					ioActivityRatio: io:activityRatio

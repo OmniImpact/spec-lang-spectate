@@ -6,7 +6,6 @@ Class is ProcessTreeView{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'signal', SignalBag],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, Node, ZStack]],
 		['base', 'wardrobe', TreeView],
@@ -15,7 +14,7 @@ Class is ProcessTreeView{
 	];
 
 	## Returns the Process Tree tab page bound declaratively to [proc].
-	held Function of Node is build(IProcessCoordinator is proc, SignalBag is bag){
+	held Function of Node is build(IProcessCoordinator is proc){
 		local Node is tree: TreeView(
 			rootsEmitter: proc:processTreeRoots(),
 			columnHeaders: Array(['Process', 'User', 'Group', 'PID']),
@@ -29,7 +28,7 @@ Class is ProcessTreeView{
 		local Node is stacked: ZStack(
 			children: Array([
 				tree,
-				ProcessConfirmOverlay:build(proc: proc, bag: bag, slotPrefix: 'treeToast')
+				ProcessConfirmOverlay:build(proc: proc)
 			])
 		);
 		return Column(

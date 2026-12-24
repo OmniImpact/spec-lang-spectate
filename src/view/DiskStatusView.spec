@@ -1,5 +1,5 @@
 #! Package specLangSpectate:view
-#! Disk Status tab view grouping block-device I/O with each partition's GroupBox.
+#! Pure declarative Disk Status tab view grouping block-device I/O with each partition's GroupBox.
 
 ## Builds the scrollable Disk Status tab page bound to [IDiskCoordinator].
 Class is DiskStatusView{
@@ -7,15 +7,14 @@ Class is DiskStatusView{
 
 	merge [[String]] is using: [
 		['base', 'scrap', ScrollView],
-		['base', 'signal', SignalBag],
-		['base', 'stitch', [Bar, GroupBox, Label, Panel, ProgressBar]],
+		['base', 'stitch', [Bar, GroupBox, Label, ListColumn, Panel, ProgressBar]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row]],
 		['specLangSpectate', 'coordinator', 'interfaces', IDiskCoordinator],
 		['specLangSpectate', 'model', [DiskIoRow, DiskVolumeRow]]
 	];
 
-	local held Function of Node is buildIoSection(String is device, String is ratesText, String is totalsText, Float is activityRatio){
+	local held Function of Node is buildIoSection(String is heading, String is ratesText, String is totalsText, Float is activityRatio){
 		return Column(
 			gapPt: 3.0,
 			children: Array([
@@ -23,7 +22,7 @@ Class is DiskStatusView{
 					gapPt: 6.0,
 					crossAlign: Align:CENTER,
 					children: Array([
-						Label(text: "I/O ({{device}})", bold: true) as Node,
+						Label(text: heading, bold: true) as Node,
 						Label(text: ratesText) as Node
 					])
 				) as Node,
@@ -34,26 +33,28 @@ Class is DiskStatusView{
 	}
 
 	local held Function of Node is buildVolumeBox(DiskVolumeRow is vol){
-		local Array of Node is body: Array([
-			Label(text: vol:subtitle) as Node,
-			ProgressBar(value: vol:usedRatio, showPercent: true, minWidthPt: 120.0, heightPt: 14.0) as Node,
-			Label(text: vol:usageText) as Node
-		]);
-		if { vol:hasIo } then {
-			body:add(item: Panel(
-				paddingPt: 6.0,
-				child: DiskStatusView:buildIoSection(
-					device: vol:ioDevice,
-					ratesText: vol:ioRatesText,
-					totalsText: vol:ioTotalsText,
-					activityRatio: vol:ioActivityRatio
-				)
-			) as Node);
-		}
+		local Node is ioPanel: Panel(
+			paddingPt: 6.0,
+			visible: vol:hasIo,
+			child: DiskStatusView:buildIoSection(
+				heading: vol:ioHeading,
+				ratesText: vol:ioRatesText,
+				totalsText: vol:ioTotalsText,
+				activityRatio: vol:ioActivityRatio
+			)
+		);
 		return GroupBox(
 			title: vol:mount,
 			paddingPt: 8.0,
-			child: Column(gapPt: 4.0, children: body) as Node
+			child: Column(
+				gapPt: 4.0,
+				children: Array([
+					Label(text: vol:subtitle) as Node,
+					ProgressBar(value: vol:usedRatio, showPercent: true, minWidthPt: 120.0, heightPt: 14.0) as Node,
+					Label(text: vol:usageText) as Node,
+					ioPanel
+				])
+			) as Node
 		);
 	}
 
@@ -61,7 +62,7 @@ Class is DiskStatusView{
 		return Panel(
 			paddingPt: 6.0,
 			child: DiskStatusView:buildIoSection(
-				device: row:device,
+				heading: row:heading,
 				ratesText: row:ratesText,
 				totalsText: row:totalsText,
 				activityRatio: row:activityRatio
@@ -69,51 +70,18 @@ Class is DiskStatusView{
 		);
 	}
 
-	local held Function is disposeChildren(Column is col){
-		local Int is n: col:children:length();
-		times n { (Int is i)
-			col:children:get(index: i):dispose();
-		}
-	}
-
-	local held Function is rebuildVolumeList(Column is col, [DiskVolumeRow] is rows){
-		DiskStatusView:disposeChildren(col: col);
-		local Array of Node is boxes: Array();
-		times rows:length() { (Int is i)
-			boxes:add(item: DiskStatusView:buildVolumeBox(vol: rows:get(index: i, default: DiskVolumeRow())));
-		}
-		col:setChildren(children: boxes);
-		col:markLayoutDirty();
-		col:invalidate();
-	}
-
-	local held Function is rebuildUnmatchedList(Column is col, [DiskIoRow] is rows){
-		DiskStatusView:disposeChildren(col: col);
-		local Array of Node is cards: Array();
-		times rows:length() { (Int is i)
-			cards:add(item: DiskStatusView:buildUnmatchedIoCard(row: rows:get(index: i, default: DiskIoRow())));
-		}
-		col:setChildren(children: cards);
-		col:markLayoutDirty();
-		col:invalidate();
-	}
-
-	## Returns the Disk Status tab page bound to [disk], tracking subscriptions in [bag].
-	held Function of Node is build(IDiskCoordinator is disk, SignalBag is bag){
-		local Column is volCol: (gapPt: 8.0);
-		DiskStatusView:rebuildVolumeList(col: volCol, rows: disk:volumes():current());
-		bag:track(slot: 'diskVols', emitter: disk:volumes(), collector: disk:volumes():collect(
-			onEmit: local Function([DiskVolumeRow] is nextRows){
-				DiskStatusView:rebuildVolumeList(col: volCol, rows: nextRows);
-			}
-		));
-		local Column is unmatchedCol: (gapPt: 6.0);
-		DiskStatusView:rebuildUnmatchedList(col: unmatchedCol, rows: disk:unmatchedIo():current());
-		bag:track(slot: 'diskOtherIo', emitter: disk:unmatchedIo(), collector: disk:unmatchedIo():collect(
-			onEmit: local Function([DiskIoRow] is nextRows){
-				DiskStatusView:rebuildUnmatchedList(col: unmatchedCol, rows: nextRows);
-			}
-		));
+	## Returns the pure declarative Disk Status tab page bound to [disk].
+	held Function of Node is build(IDiskCoordinator is disk){
+		local ListColumn of DiskVolumeRow is volCol: (
+			items: disk:volumes(),
+			gapPt: 8.0,
+			itemBuilder: DiskStatusView:buildVolumeBox
+		);
+		local ListColumn of DiskIoRow is unmatchedCol: (
+			items: disk:unmatchedIo(),
+			gapPt: 6.0,
+			itemBuilder: DiskStatusView:buildUnmatchedIoCard
+		);
 		local Node is otherBox: GroupBox(
 			title: 'Other Devices',
 			paddingPt: 8.0,
@@ -124,10 +92,7 @@ Class is DiskStatusView{
 			all: 6.0,
 			child: Column(
 				gapPt: 8.0,
-				children: Array([
-					volCol as Node,
-					otherBox
-				])
+				children: Array([volCol as Node, otherBox])
 			)
 		);
 		local Node is scroll: ScrollView(child: content, horizontal: false, compact: true);
@@ -139,10 +104,7 @@ Class is DiskStatusView{
 		);
 		return Column(
 			flexFlags: Array([true, false]),
-			children: Array([
-				framed,
-				footer
-			])
+			children: Array([framed, footer])
 		);
 	}
 }

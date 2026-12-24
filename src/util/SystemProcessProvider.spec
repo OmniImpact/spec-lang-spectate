@@ -35,4 +35,20 @@ Class of IProcessProvider is SystemProcessProvider{
 	replace Function of Boolean is sendAction(Int is pid, ProcessAction is action){
 		Process():sendAction(pid: pid, action: action)
 	}
+
+	## Returns the current Spectate process ID.
+	replace Function of Int is selfPid(){ Process():getPid() }
+
+	## Returns the logical CPU thread count.
+	replace Function of Int is threadCount(){ Process():threadCount() }
+
+	## Returns the current OS username from standard environment variables.
+	replace Function of String is currentUser(){
+		local Process is proc: ();
+		local String is u: proc:getEnv(key: 'USER', default: '');
+		if { u:length() > 0 } then { return u; }
+		local String is l: proc:getEnv(key: 'LOGNAME', default: '');
+		if { l:length() > 0 } then { return l; }
+		return proc:getEnv(key: 'USERNAME', default: '');
+	}
 }

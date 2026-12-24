@@ -6,6 +6,7 @@ Class is DiskIoRow{
 	replace [String] is namespace: ['specLangSpectate', 'model'];
 
 	String is device: '';
+	String is heading: '';
 	String is ratesText: '';
 	String is totalsText: '';
 	Float is activityRatio: 0.0;

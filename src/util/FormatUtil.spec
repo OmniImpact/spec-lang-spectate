@@ -58,8 +58,8 @@ Class is FormatUtil{
 		return val;
 	}
 
-	## Parses a positive decimal PID string, returning `-1` on invalid input.
-	held Function of Int is parsePid(String is raw){
+	## Parses a positive decimal integer string, returning `-1` on invalid input.
+	held Function of Int is parsePositiveInt(String is raw){
 		local Int is val: 0;
 		local Int is n: raw:length();
 		if { n == 0 } then { return -1; }
@@ -71,5 +71,10 @@ Class is FormatUtil{
 			i++;
 		}
 		return if({ val > 0 }, { val }, { -1 });
+	}
+
+	## Parses a positive decimal PID string, returning `-1` on invalid input.
+	held Function of Int is parsePid(String is raw){
+		return FormatUtil:parsePositiveInt(raw: raw);
 	}
 }

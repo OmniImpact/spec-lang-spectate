@@ -24,6 +24,12 @@ Class of ISettingsStore is AppConfigStore{
 
 	local AppConfig is cfg: (appName: 'spectate', fileName: 'settings.json');
 
+	local Function is saveKey(String is key, String is val){
+		local Map of Any is obj: cfg:loadMap();
+		obj:set(key: key, value: val);
+		cfg:saveMap(obj: obj);
+	}
+
 	## Loads the saved [ThemePreset], defaulting to `ThemePreset:LIGHT`.
 	replace Function of ThemePreset is loadThemePreset(){
 		local Map of Any is obj: cfg:loadMap();
@@ -34,69 +40,67 @@ Class of ISettingsStore is AppConfigStore{
 
 	## Persists [preset] to `settings.json` while preserving other keys.
 	replace Function is saveThemePreset(ThemePreset is preset){
-		local Map of Any is obj: cfg:loadMap();
 		local String is val: if({ preset == ThemePreset:DARK }, { AppConfigStore:VAL_DARK }, { AppConfigStore:VAL_LIGHT });
-		obj:set(key: AppConfigStore:KEY_THEME, value: val);
-		cfg:saveMap(obj: obj);
+		saveKey(key: AppConfigStore:KEY_THEME, val: val);
 	}
 
+	## Loads the saved refresh interval in milliseconds, defaulting to `1000`.
 	replace Function of Int is loadRefreshRateMs(){
 		return cfg:loadMap():getInt(key: AppConfigStore:KEY_REFRESH_MS, default: 1000);
 	}
 
+	## Persists the refresh interval [ms].
 	replace Function is saveRefreshRateMs(Int is ms){
-		local Map of Any is obj: cfg:loadMap();
-		obj:set(key: AppConfigStore:KEY_REFRESH_MS, value: "{{ms}}");
-		cfg:saveMap(obj: obj);
+		saveKey(key: AppConfigStore:KEY_REFRESH_MS, val: "{{ms}}");
 	}
 
+	## Loads the saved chart history window length in seconds, defaulting to `30`.
 	replace Function of Int is loadChartWindowSec(){
 		return cfg:loadMap():getInt(key: AppConfigStore:KEY_WINDOW_SEC, default: 30);
 	}
 
+	## Persists the chart history window length [seconds].
 	replace Function is saveChartWindowSec(Int is seconds){
-		local Map of Any is obj: cfg:loadMap();
-		obj:set(key: AppConfigStore:KEY_WINDOW_SEC, value: "{{seconds}}");
-		cfg:saveMap(obj: obj);
+		saveKey(key: AppConfigStore:KEY_WINDOW_SEC, val: "{{seconds}}");
 	}
 
+	## Loads whether the per-core CPU bar chart is shown, defaulting to `false`.
 	replace Function of Boolean is loadShowCoreBars(){
 		return cfg:loadMap():getBool(key: AppConfigStore:KEY_CORE_BARS, default: false);
 	}
 
+	## Persists whether the per-core CPU bar chart is [shown].
 	replace Function is saveShowCoreBars(Boolean is shown){
-		local Map of Any is obj: cfg:loadMap();
-		obj:set(key: AppConfigStore:KEY_CORE_BARS, value: if({ shown }, { 'true' }, { 'false' }));
-		cfg:saveMap(obj: obj);
+		saveKey(key: AppConfigStore:KEY_CORE_BARS, val: if({ shown }, { 'true' }, { 'false' }));
 	}
 
+	## Loads whether the CPU temperature arc gauge is shown, defaulting to `false`.
 	replace Function of Boolean is loadShowCpuTemp(){
 		return cfg:loadMap():getBool(key: AppConfigStore:KEY_CPU_TEMP, default: false);
 	}
 
+	## Persists whether the CPU temperature arc gauge is [shown].
 	replace Function is saveShowCpuTemp(Boolean is shown){
-		local Map of Any is obj: cfg:loadMap();
-		obj:set(key: AppConfigStore:KEY_CPU_TEMP, value: if({ shown }, { 'true' }, { 'false' }));
-		cfg:saveMap(obj: obj);
+		saveKey(key: AppConfigStore:KEY_CPU_TEMP, val: if({ shown }, { 'true' }, { 'false' }));
 	}
 
+	## Loads whether CPU temperature is displayed in Fahrenheit, defaulting to `false`.
 	replace Function of Boolean is loadTempUnitF(){
 		return cfg:loadMap():getBool(key: AppConfigStore:KEY_TEMP_UNIT_F, default: false);
 	}
 
+	## Persists whether CPU temperature is displayed in Fahrenheit ([useF]).
 	replace Function is saveTempUnitF(Boolean is useF){
-		local Map of Any is obj: cfg:loadMap();
-		obj:set(key: AppConfigStore:KEY_TEMP_UNIT_F, value: if({ useF }, { 'true' }, { 'false' }));
-		cfg:saveMap(obj: obj);
+		saveKey(key: AppConfigStore:KEY_TEMP_UNIT_F, val: if({ useF }, { 'true' }, { 'false' }));
 	}
 
+	## Loads the saved selected tab index, defaulting to `0`.
 	replace Function of Int is loadSelectedTab(){
 		return cfg:loadMap():getInt(key: AppConfigStore:KEY_SELECTED_TAB, default: 0);
 	}
 
+	## Persists the selected tab [index].
 	replace Function is saveSelectedTab(Int is index){
-		local Map of Any is obj: cfg:loadMap();
-		obj:set(key: AppConfigStore:KEY_SELECTED_TAB, value: "{{index}}");
-		cfg:saveMap(obj: obj);
+		saveKey(key: AppConfigStore:KEY_SELECTED_TAB, val: "{{index}}");
 	}
 }

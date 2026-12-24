@@ -6,7 +6,6 @@ Class of SuitView is AppView{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'signal', SignalBag],
 		['base', 'stitch', [SuitView, TabContainer, Tooltip]],
 		['base', 'struct', Array],
 		['base', 'suit', ISuitDialog],
@@ -21,7 +20,6 @@ Class of SuitView is AppView{
 	IDiskCoordinator is disk;
 	IActivityCoordinator is activity;
 	local Array of ISuitDialog is appDialogs: Array();
-	local SignalBag is bag: ();
 
 	## Initializes [AppView] with its four narrow coordinator interfaces.
 	replace Function is init(
@@ -44,17 +42,17 @@ Class of SuitView is AppView{
 			selectedIndex: shell:selectedTab(),
 			onTabChange: shell:onTabChange,
 			pages: Array([
-				ProcessTreeView:build(proc: proc, bag: bag),
-				ProcessGridView:build(proc: proc, bag: bag),
+				ProcessTreeView:build(proc: proc),
+				ProcessGridView:build(proc: proc),
 				ActivityMonitorView:build(activity: activity),
-				DiskStatusView:build(disk: disk, bag: bag)
+				DiskStatusView:build(disk: disk)
 			])
 		);
 		local Node is body: Column(
 			flexFlags: Array([true, false]),
 			children: Array([
 				Padding(all: 6.0, child: tabs) as Node,
-				StatusBarView:build(shell: shell, bag: bag)
+				StatusBarView:build(shell: shell)
 			])
 		);
 		local Tooltip is tips: ();
@@ -64,9 +62,4 @@ Class of SuitView is AppView{
 
 	## Returns the secondary dialogs managed by [AppView].
 	replace Function of Array of ISuitDialog is dialogs(){ appDialogs }
-
-	## Releases reactive view subscriptions when torn down.
-	replace Function is onDestroy(){
-		bag:clear();
-	}
 }

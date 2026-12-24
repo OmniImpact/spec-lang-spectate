@@ -12,6 +12,7 @@ Class of ICpuTempProvider is SystemCpuTempProvider{
 
 	local SystemStats is stats: ();
 
+	## Returns the latest CPU package temperature in °C, or `-1.0` if unavailable.
 	replace Function of Float is sampleC(){
 		return stats:cpuTempC();
 	}

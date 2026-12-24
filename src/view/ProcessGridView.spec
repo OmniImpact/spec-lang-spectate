@@ -6,7 +6,6 @@ Class is ProcessGridView{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'signal', SignalBag],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, Node, ZStack]],
 		['base', 'wardrobe', TableView],
@@ -15,7 +14,7 @@ Class is ProcessGridView{
 	];
 
 	## Returns the Process Grid tab page bound declaratively to [proc].
-	held Function of Node is build(IProcessCoordinator is proc, SignalBag is bag){
+	held Function of Node is build(IProcessCoordinator is proc){
 		local Node is table: TableView(
 			columns: Array(['PID', 'Name', 'User', 'Group', 'PPID', 'CPU', 'Memory']),
 			tableRowsEmitter: proc:processGridRows(),
@@ -28,7 +27,7 @@ Class is ProcessGridView{
 		local Node is stacked: ZStack(
 			children: Array([
 				table,
-				ProcessConfirmOverlay:build(proc: proc, bag: bag, slotPrefix: 'gridToast')
+				ProcessConfirmOverlay:build(proc: proc)
 			])
 		);
 		return Column(

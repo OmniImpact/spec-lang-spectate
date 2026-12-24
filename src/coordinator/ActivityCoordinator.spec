@@ -140,7 +140,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		trimArray(arr: gpuMemHist, cap: cap);
 	}
 
-	local Function is publishCharts(){
+	local Function is publishCpuCharts(){
 		local Int is n: histories:length();
 		local Float is maxY: if({ n > 1 }, { (n as Float) * 100.0 }, { 100.0 });
 		maxStackedYEm:emit(value: maxY);
@@ -163,6 +163,17 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		}
 		cpuCoreBarsEm:emit(value: barsOut);
 
+		local String is cpuLbl: if({ hardwareInfo:cpuModel:length() > 0 }, {
+			"{{hardwareInfo:cpuModel}} ({{n}} cores)"
+		}, {
+			"CPU Usage ({{n}} cores)"
+		});
+		if { cpuTitleEm:current() != cpuLbl } then {
+			cpuTitleEm:emit(value: cpuLbl);
+		}
+	}
+
+	local Function is publishMemoryCharts(){
 		local [ChartSeries] is memOut: [];
 		if { memUsedHist:length() > 0 } then {
 			memOut:push(item: ChartSeries(name: 'Used', values: copyArray(src: memUsedHist), color: ChartColor:PASSIVE, fillAlpha: 77, strokeWidthPt: 1.6));
@@ -170,7 +181,9 @@ Class of IActivityCoordinator is ActivityCoordinator{
 			memOut:push(item: ChartSeries(name: 'Cached', values: copyArray(src: memCachedHist), color: ChartColor:POSITIVE, fillAlpha: 77, strokeWidthPt: 1.6));
 		}
 		memSeriesEm:emit(value: memOut);
+	}
 
+	local Function is publishGpuCharts(){
 		local [ChartSeries] is gpuUOut: [];
 		if { gpuPresent && gpuUsageHist:length() > 0 } then {
 			gpuUOut:push(item: ChartSeries(name: 'GPU', values: copyArray(src: gpuUsageHist), color: ChartColor:MUTED, fillAlpha: 77, strokeWidthPt: 1.6));
@@ -182,15 +195,12 @@ Class of IActivityCoordinator is ActivityCoordinator{
 			gpuMOut:push(item: ChartSeries(name: 'VRAM', values: copyArray(src: gpuMemHist), color: ChartColor:MUTED, fillAlpha: 77, strokeWidthPt: 1.6));
 		}
 		gpuMemSeriesEm:emit(value: gpuMOut);
+	}
 
-		local String is cpuLbl: if({ hardwareInfo:cpuModel:length() > 0 }, {
-			"{{hardwareInfo:cpuModel}} ({{n}} cores)"
-		}, {
-			"CPU Usage ({{n}} cores)"
-		});
-		if { cpuTitleEm:current() != cpuLbl } then {
-			cpuTitleEm:emit(value: cpuLbl);
-		}
+	local Function is publishCharts(){
+		publishCpuCharts();
+		publishMemoryCharts();
+		publishGpuCharts();
 	}
 
 	## Updates per-core rolling histories and emits fresh immutable chart snapshots from [snap].
@@ -233,7 +243,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		}
 		prevTotals: snap:coreTotals;
 		prevIdles: snap:coreIdles;
-		publishCharts();
+		publishCpuCharts();
 	}
 
 	## Updates stacked memory rolling histories in GB from [snap].
@@ -260,7 +270,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		trimArray(arr: memUsedHist, cap: cap);
 		trimArray(arr: memBuffersHist, cap: cap);
 		trimArray(arr: memCachedHist, cap: cap);
-		publishCharts();
+		publishMemoryCharts();
 	}
 
 	## Updates GPU utilization and VRAM rolling histories from [snap].
@@ -268,7 +278,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		if { !snap:present } then {
 			gpuPresent: false;
 			gpuHasVram: false;
-			publishCharts();
+			publishGpuCharts();
 			return;
 		}
 		gpuPresent: true;
@@ -298,7 +308,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		} else {
 			gpuHasVram: false;
 		}
-		publishCharts();
+		publishGpuCharts();
 	}
 
 	replace Function of TextEmitter is cpuWindowLabel(){ windowLabelEm }
@@ -368,7 +378,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	replace Function is applyWindowSeconds(String is raw){
-		local Int is parsed: FormatUtil:parsePid(raw: raw:trim());
+		local Int is parsed: FormatUtil:parsePositiveInt(raw: raw:trim());
 		if { parsed > 0 } then {
 			if { parsed < 5 } then { parsed: 5; }
 			if { parsed > 3600 } then { parsed: 3600; }

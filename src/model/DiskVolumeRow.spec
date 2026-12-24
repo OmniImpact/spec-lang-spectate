@@ -11,6 +11,7 @@ Class is DiskVolumeRow{
 	Float is usedRatio: 0.0;
 	Boolean is hasIo: false;
 	String is ioDevice: '';
+	String is ioHeading: '';
 	String is ioRatesText: '';
 	String is ioTotalsText: '';
 	Float is ioActivityRatio: 0.0;

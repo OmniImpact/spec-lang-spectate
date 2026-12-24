@@ -1,13 +1,12 @@
 #! Package specLangSpectate:view
-#! Declarative confirmation [Toast] overlay for destructive/target process actions.
+#! Pure declarative confirmation [Toast] overlay for destructive/target process actions.
 
 ## Builds the bottom-aligned confirmation overlay bound to [IProcessCoordinator].
 Class is ProcessConfirmOverlay{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'scrap', Button],
-		['base', 'signal', SignalBag],
+		['base', 'stitch', Button],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, Node, Padding]],
 		['base', 'wardrobe', Toast],
@@ -15,35 +14,22 @@ Class is ProcessConfirmOverlay{
 	];
 
 	## Returns a bottom-aligned [Toast] overlay bound reactively to [proc].
-	held Function of Node is build(IProcessCoordinator is proc, SignalBag is bag, String is slotPrefix){
+	held Function of Node is build(IProcessCoordinator is proc){
 		local Button is confirmBtn: (
-			label: proc:confirmActionLabel():current(),
-			onClick: local Function(){
-				proc:confirmPendingAction();
-			}
+			label: proc:confirmActionLabel(),
+			onClick: proc:confirmPendingAction
 		);
-		bag:track(slot: "{{slotPrefix}}Btn", emitter: proc:confirmActionLabel(), collector: proc:confirmActionLabel():collect(
-			onEmit: local Function(String is lbl){
-				confirmBtn:label: lbl;
-				confirmBtn:invalidate();
-			}
-		));
 		local Button is cancelBtn: (
 			label: 'Cancel',
-			onClick: local Function(){
-				proc:cancelPendingAction();
-			}
+			onClick: proc:cancelPendingAction
 		);
 		local Toast is toast: (
-			visible: proc:confirmVisible(),
 			titleEmitter: proc:confirmTitle(),
 			messageEmitter: proc:confirmMessage(),
 			kindEmitter: proc:confirmKind(),
 			showCloseButton: true,
 			actions: Array([confirmBtn as Node, cancelBtn as Node]),
-			onDismiss: local Function(){
-				proc:cancelPendingAction();
-			}
+			onDismiss: proc:cancelPendingAction
 		);
 		return Column(
 			visible: proc:confirmVisible(),

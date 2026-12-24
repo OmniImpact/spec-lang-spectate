@@ -12,6 +12,7 @@ Class of IGpuProvider is SystemGpuProvider{
 
 	local SystemStats is stats: ();
 
+	## Returns the latest GPU utilization and VRAM counters snapshot.
 	replace Function of GpuStats is sample(){
 		return stats:gpu();
 	}

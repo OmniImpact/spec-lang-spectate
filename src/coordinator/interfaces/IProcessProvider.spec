@@ -24,4 +24,13 @@ Interface is IProcessProvider{
 
 	## Sends process-control [action] to [pid], returning `true` on success.
 	Function of Boolean is sendAction(Int is pid, ProcessAction is action);
+
+	## Returns the current Spectate process ID.
+	Function of Int is selfPid();
+
+	## Returns the number of logical CPU threads available on this system.
+	Function of Int is threadCount();
+
+	## Returns the current OS username (empty if unavailable).
+	Function of String is currentUser();
 }

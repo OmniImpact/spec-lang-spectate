@@ -8,7 +8,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [Process, ProcessAction, ProcessInfo, as Time()]],
+		['base', 'sys', [ProcessAction, ProcessInfo, as Time()]],
 		['base', 'wardrobe', [TableRow, ToastKind, TreeNode]],
 		['specLangSpectate', 'coordinator', 'interfaces', [IProcessCoordinator, IProcessProvider]],
 		['specLangSpectate', 'model', ProcessSnapshot],
@@ -49,18 +49,13 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	local Int is pendingPid: -1;
 	local [ProcessAction] is cachedSupportedActions: [];
 
-	## Initializes [ProcessCoordinator] with [processProvider] and optional overrides for tests.
-	replace Function is init(
-		IProcessProvider is processProvider,
-		String is currentUser: '',
-		Int is coreCount: 0,
-		Int is selfPid: 0
-	){
+	## Initializes [ProcessCoordinator] with [processProvider].
+	replace Function is init(IProcessProvider is processProvider){
 		:processProvider: processProvider;
-		:selfPid: if({ selfPid > 0 }, { selfPid }, { Process():getPid() });
-		:currentUser: if({ currentUser:length() > 0 }, { currentUser }, { detectCurrentUser() });
-		local Int is detectedCores: if({ coreCount > 0 }, { coreCount }, { Process():threadCount() });
-		:coreCount: if({ detectedCores > 0 }, { detectedCores }, { 1 });
+		selfPid: processProvider:selfPid();
+		currentUser: processProvider:currentUser();
+		local Int is detectedCores: processProvider:threadCount();
+		coreCount: if({ detectedCores > 0 }, { detectedCores }, { 1 });
 		local [ProcessAction] is order: ProcessActionMeta:ordered();
 		times order:length() { (Int is i)
 			local ProcessAction is a: order:get(index: i, default: ProcessAction:KILL);
@@ -69,15 +64,6 @@ Class of IProcessCoordinator is ProcessCoordinator{
 			}
 		}
 		applySnapshot(snap: ProcessCoordinator:sampleSnapshot(provider: processProvider));
-	}
-
-	local Function of String is detectCurrentUser(){
-		local Process is proc: ();
-		local String is u: proc:getEnv(key: 'USER', default: '');
-		if { u:length() > 0 } then { return u; }
-		local String is l: proc:getEnv(key: 'LOGNAME', default: '');
-		if { l:length() > 0 } then { return l; }
-		return proc:getEnv(key: 'USERNAME', default: '');
 	}
 
 	## Samples all running processes and their CPU/memory metrics via [provider].
@@ -157,8 +143,10 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	}
 
 	local held Function of Int is indexForFilter(ProcessFilter is target){
-		if { target == ProcessFilter:USER_PROCESSES } then { return 0; }
-		return 1;
+		return match(on: target, when: [
+			ProcessFilter:USER_PROCESSES:   { 0 },
+			ProcessFilter:SYSTEM_PROCESSES: { 1 }
+		]);
 	}
 
 	local Function is emitFiltered(){

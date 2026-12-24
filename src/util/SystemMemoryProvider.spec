@@ -12,6 +12,7 @@ Class of IMemoryProvider is SystemMemoryProvider{
 
 	local SystemStats is stats: ();
 
+	## Returns the latest system memory counters snapshot.
 	replace Function of MemoryStats is sample(){
 		return stats:memory();
 	}

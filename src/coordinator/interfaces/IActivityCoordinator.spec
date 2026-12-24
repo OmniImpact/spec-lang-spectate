@@ -1,7 +1,7 @@
 #! Package specLangSpectate:coordinator:interfaces
 #! Narrow capability contract for the Activity Monitor tab.
 
-## Drives the reactive per-core CPU charts, window popover, and core bar toggle.
+## Drives the reactive CPU, Memory, GPU, and temperature charts, history window, and toggles.
 Interface is IActivityCoordinator{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 

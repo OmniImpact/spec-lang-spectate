@@ -31,6 +31,12 @@ Interface is IShellCoordinator{
 	## Emits the label shown on the theme toggle button.
 	Function of TextEmitter is themeLabel();
 
+	## Emits `true` when the active theme is dark.
+	Function of BoolEmitter is isDarkTheme();
+
+	## Emits `true` when the active theme is light.
+	Function of BoolEmitter is isLightTheme();
+
 	## Emits whether the About dialog is open.
 	Function of BoolEmitter is aboutOpen();
 

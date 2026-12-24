@@ -7,7 +7,7 @@ Class of SpecUnitTest is MainTest{
 	merge [[String]] is using: [
 		['base', 'fabric', ThemePreset],
 		['base', 'struct', Array],
-		['base', 'sys', [Disk, DiskIoStats, DiskPartition, GpuStats, MemoryStats, Process, ProcessAction, ProcessInfo]],
+		['base', 'sys', [Disk, DiskIoStats, DiskPartition, GpuStats, HardwareInfo, MemoryStats, Process, ProcessAction, ProcessInfo]],
 		['base', 'wardrobe', [TableRow, ToastKind, TreeNode]],
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['specLangSpectate', 'coordinator', [ActivityCoordinator, DiskCoordinator, ProcessCoordinator, ShellCoordinator]],
@@ -148,7 +148,7 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 1, ppid: 0, name: 'init', user: 'root', group: 'root'),
 			ProcessInfo(pid: 10, ppid: 1, name: 'shell', user: 'daniel', group: 'daniel')
 		]);
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs), coreCount: 2);
+		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, cores: 2));
 		local ProcessSnapshot is baseSnap: (
 			procs: procs,
 			cpuUs: Array([1000000, 100000]),
@@ -192,7 +192,7 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 3, ppid: 0, name: 'mod', user: 'root', group: 'root'),
 			ProcessInfo(pid: 4, ppid: 0, name: 'high', user: 'root', group: 'root')
 		]);
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs), coreCount: 1);
+		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, cores: 1));
 		proc:applySnapshot(snap: ProcessSnapshot(procs: procs, cpuUs: Array([0, 0, 0, 0]), memKb: Array([0, 0, 0, 0]), sampledAtMs: 1000));
 		# 1s elapsed on 1 core: 0.0%, 0.5%, 5.0%, 25.0%
 		proc:applySnapshot(snap: ProcessSnapshot(procs: procs, cpuUs: Array([0, 5000, 50000, 250000]), memKb: Array([0, 0, 0, 0]), sampledAtMs: 2000));
@@ -208,8 +208,8 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 100, ppid: 1, name: 'worker', user: 'daniel', group: 'daniel'),
 			ProcessInfo(pid: 200, ppid: 1, name: 'spectate', user: 'daniel', group: 'daniel')
 		]);
-		local FakeProcessProvider is prov: (procs: procs, supportedMask: 2 | 4 | 8);
-		local ProcessCoordinator is proc: (processProvider: prov, selfPid: 200, coreCount: 1);
+		local FakeProcessProvider is prov: (procs: procs, supportedMask: 2 | 4 | 8, myPid: 200, cores: 1);
+		local ProcessCoordinator is proc: (processProvider: prov);
 		Assert:areEqualInt(3, proc:supportedActions():length());
 		Assert:isTrue(proc:supportedActions():get(index: 0, default: ProcessAction:KILL) == ProcessAction:PAUSE);
 		Assert:isTrue(proc:supportedActions():get(index: 1, default: ProcessAction:KILL) == ProcessAction:RESUME);
@@ -255,7 +255,7 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 42, ppid: 1, name: 'spectate', user: 'daniel', group: 'daniel'),
 			ProcessInfo(pid: 99, ppid: 1, name: 'firefox-esr', user: 'daniel', group: 'daniel')
 		]);
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs), coreCount: 1);
+		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, cores: 1));
 		Assert:areEqualInt(3, proc:processGridRows():current():length());
 
 		proc:onSearchQueryChange(query: 'SPEC');
@@ -346,6 +346,33 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualString('143.6°F', act:cpuTempLabel():current());
 	}
 
+	Function is testShellSettingsPersistenceAndHardwareTitles(){
+		local FakeSettingsStore is st: (preset: ThemePreset:DARK, refreshMs: 200, selectedTab: 2, windowSec: 45, showCoreBars: true);
+		local ShellCoordinator is shell: (store: st);
+		Assert:isTrue(shell:isDarkTheme():current());
+		Assert:isFalse(shell:isLightTheme():current());
+		Assert:areEqualInt(200, shell:refreshRateMs());
+		Assert:areEqualInt(2, shell:selectedTab():current());
+		shell:onTabChange(idx: 3);
+		Assert:areEqualInt(3, st:savedSelectedTab);
+		shell:onRefreshRateChange(idx: 1);
+		Assert:areEqualInt(500, st:savedRefreshMs);
+
+		local ActivityCoordinator is act: (
+			coreCpuProvider: FakeCoreCpuProvider(),
+			memoryProvider: FakeMemoryProvider(),
+			gpuProvider: FakeGpuProvider(),
+			cpuTempProvider: FakeCpuTempProvider(tempC: 55.0),
+			settingsStore: st,
+			hardwareInfo: HardwareInfo(cpuModel: 'TestCPU', gpuModel: 'TestGPU', osName: 'TestOS 1.0'),
+			refreshMs: 1000
+		);
+		Assert:areEqualString('45s', act:cpuWindowLabel():current());
+		Assert:isTrue(act:showCoreBars():current());
+		Assert:areEqualString('TestOS 1.0', act:cpuSummary():current());
+		Assert:areEqualString('GPU Usage · TestGPU', act:gpuUsageTitle():current());
+	}
+
 	Function is testDiskSnapshotGroupingAndDeltas(){
 		local Array of DiskPartition is parts: Array([
 			DiskPartition(device: '/dev/nvme0n1p2', mount: '/', fsType: 'ext4', totalBytes: 107374182400, usedBytes: 53687091200, availBytes: 53687091200)
@@ -394,7 +421,7 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 10, ppid: 1, name: 'shell', user: 'daniel', group: 'daniel'),
 			ProcessInfo(pid: 20, ppid: 10, name: 'spectate', user: 'daniel', group: 'daniel')
 		]);
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs), currentUser: 'daniel', coreCount: 1);
+		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, userName: 'daniel', cores: 1));
 		local [String] is opts: proc:processFilterOptions():current();
 		Assert:areEqualInt(2, opts:length());
 		Assert:areEqualString('User Processes', opts:get(index: 0, default: ''));
@@ -496,6 +523,9 @@ Class of IProcessProvider is FakeProcessProvider{
 	Int is supportedMask: 63;
 	Int is lastActionPid: 0;
 	ProcessAction is lastAction: ProcessAction:TERMINATE;
+	Int is myPid: 9999;
+	Int is cores: 1;
+	String is userName: '';
 
 	replace Function of Array of ProcessInfo is listProcesses(){ procs }
 
@@ -518,6 +548,12 @@ Class of IProcessProvider is FakeProcessProvider{
 		lastAction: action;
 		return true;
 	}
+
+	replace Function of Int is selfPid(){ myPid }
+
+	replace Function of Int is threadCount(){ cores }
+
+	replace Function of String is currentUser(){ userName }
 }
 
 Class of IDiskProvider is FakeDiskProvider{
