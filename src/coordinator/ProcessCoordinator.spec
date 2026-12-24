@@ -25,18 +25,18 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	];
 	local Int is defaultFilterIndex: ProcessCoordinator:indexForFilter(target: ProcessFilter:SYSTEM_PROCESSES);
 	local IProcessProvider is processProvider;
-	local ListEmitter of TreeNode is procTreeRootsEm: ();
-	local ListEmitter of TableRow is procGridRowsEm: ();
-	local TextEmitter is processSummaryEm: (initial: '');
-	local StringListEmitter is processFilterOptionsEm: (initial: filterLabels);
-	local IntEmitter is processFilterIndexEm: (initial: defaultFilterIndex);
-	local TextEmitter is searchQueryEm: (initial: '');
-	local IntEmitter is selectedPidEm: (initial: -1);
-	local BoolEmitter is confirmVisibleEm: (initial: false);
-	local TextEmitter is confirmTitleEm: (initial: '');
-	local TextEmitter is confirmMessageEm: (initial: '');
-	local EnumEmitter of ToastKind is confirmKindEm: (initial: ToastKind:WARNING);
-	local TextEmitter is confirmActionLabelEm: (initial: MonitorLabels:CONFIRM);
+	replace ListEmitter of TreeNode is processTreeRoots: ();
+	replace ListEmitter of TableRow is processGridRows: ();
+	replace TextEmitter is processSummary: (initial: '');
+	replace StringListEmitter is processFilterOptions: (initial: filterLabels);
+	replace IntEmitter is processFilterIndex: (initial: defaultFilterIndex);
+	replace TextEmitter is searchQuery: (initial: '');
+	replace IntEmitter is selectedPid: (initial: -1);
+	replace BoolEmitter is confirmVisible: (initial: false);
+	replace TextEmitter is confirmTitle: (initial: '');
+	replace TextEmitter is confirmMessage: (initial: '');
+	replace EnumEmitter of ToastKind is confirmKind: (initial: ToastKind:WARNING);
+	replace TextEmitter is confirmActionLabel: (initial: MonitorLabels:CONFIRM);
 	local Map[String, Boolean] is collapsedIds: Map();
 	local Map[String, Int] is prevCpuUsByPid: Map();
 	local Map[String, Int] is lastCpuTenthsByPid: Map();
@@ -143,14 +143,14 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		prevSampleMs: snap:sampledAtMs;
 		lastCpuTenthsByPid: cpuTenthsByPid;
 		lastSnap: snap;
-		local Int is sel: selectedPidEm:current();
+		local Int is sel: selectedPid:current();
 		if { sel > 0 } then {
 			local Boolean is stillAlive: false;
 			times snap:procs:length() { (Int is i)
 				if { snap:procs:get(index: i):pid == sel } then { stillAlive: true; }
 			}
 			if { !stillAlive } then {
-				selectedPidEm:emit(value: -1);
+				selectedPid:emit(value: -1);
 				if { pendingPid == sel } then { cancelPendingAction(); }
 			}
 		}
@@ -165,9 +165,9 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	}
 
 	local Function is emitFiltered(){
-		local ProcessFilter is activeFilter: filters:get(index: processFilterIndexEm:current(), default: ProcessFilter:SYSTEM_PROCESSES);
+		local ProcessFilter is activeFilter: filters:get(index: processFilterIndex:current(), default: ProcessFilter:SYSTEM_PROCESSES);
 		local Boolean is showAll: activeFilter == ProcessFilter:SYSTEM_PROCESSES || currentUser:length() == 0;
-		local String is query: searchQueryEm:current();
+		local String is query: searchQuery:current();
 		local Array of ProcessInfo is filteredProcs: Array();
 		local Int is scopeCount: 0;
 		local Int is totalCpuTenths: 0;
@@ -206,12 +206,12 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		roots:each(action: local Function(TreeNode is n){
 			rootList:push(item: n);
 		});
-		procTreeRootsEm:emit(value: rootList);
+		processTreeRoots:emit(value: rootList);
 		if { totalCpuTenths > 1000 } then { totalCpuTenths: 1000; }
-		procGridRowsEm:emit(value: gridRows);
+		processGridRows:emit(value: gridRows);
 		local String is cpuSum: FormatUtil:formatTenths(tenths: totalCpuTenths);
 		local String is memSum: FormatUtil:formatGbFromKb(kb: totalMemKb);
-		processSummaryEm:emit(value: "{{scopeCount}} · {{cpuSum}}% {{MonitorLabels:CPU}} · {{memSum}}");
+		processSummary:emit(value: "{{scopeCount}} · {{cpuSum}}% {{MonitorLabels:CPU}} · {{memSum}}");
 	}
 
 	local Function of String is processNameForPid(Int is pid){
@@ -222,12 +222,6 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		return '';
 	}
 
-	replace Function of ListEmitter of TreeNode is processTreeRoots(){ procTreeRootsEm }
-	replace Function of ListEmitter of TableRow is processGridRows(){ procGridRowsEm }
-	replace Function of TextEmitter is processSummary(){ processSummaryEm }
-	replace Function of StringListEmitter is processFilterOptions(){ processFilterOptionsEm }
-	replace Function of IntEmitter is processFilterIndex(){ processFilterIndexEm }
-	replace Function of TextEmitter is searchQuery(){ searchQueryEm }
 	replace Function of [ProcessAction] is supportedActions(){ cachedSupportedActions }
 	replace Function of Boolean is canPause(){ processProvider:supportsAction(action: ProcessAction:PAUSE) }
 	replace Function of Boolean is canResume(){ processProvider:supportsAction(action: ProcessAction:RESUME) }
@@ -241,22 +235,16 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	replace Function of String is reloadIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:HANGUP) }
 	replace Function of String is terminateIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:TERMINATE) }
 	replace Function of String is killIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:KILL) }
-	replace Function of BoolEmitter is confirmVisible(){ confirmVisibleEm }
-	replace Function of TextEmitter is confirmTitle(){ confirmTitleEm }
-	replace Function of TextEmitter is confirmMessage(){ confirmMessageEm }
-	replace Function of EnumEmitter of ToastKind is confirmKind(){ confirmKindEm }
-	replace Function of TextEmitter is confirmActionLabel(){ confirmActionLabelEm }
-	replace Function of IntEmitter is selectedPid(){ selectedPidEm }
 
 	replace Function is onProcessFilterChange(Int is idx){
 		if { idx < 0 || idx >= filterLabels:length() } then { return; }
-		processFilterIndexEm:emit(value: idx);
+		processFilterIndex:emit(value: idx);
 		emitFiltered();
 	}
 
 	replace Function is onSearchQueryChange(String is query){
-		if { searchQueryEm:current() == query } then { return; }
-		searchQueryEm:emit(value: query);
+		if { searchQuery:current() == query } then { return; }
+		searchQuery:emit(value: query);
 		emitFiltered();
 	}
 
@@ -269,7 +257,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	}
 
 	replace Function is onTreeNodeSelect(TreeNode is node){
-		selectedPidEm:emit(value: FormatUtil:parsePid(raw: node:id));
+		selectedPid:emit(value: FormatUtil:parsePid(raw: node:id));
 	}
 
 	local Function is openMiniForPid(Int is pid, String is fallbackName: ''){
@@ -301,11 +289,11 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	}
 
 	replace Function is onGridKeySelect(String is key){
-		selectedPidEm:emit(value: FormatUtil:parsePid(raw: key));
+		selectedPid:emit(value: FormatUtil:parsePid(raw: key));
 	}
 
 	replace Function is onProcessAction(ProcessAction is action){
-		local Int is pid: selectedPidEm:current();
+		local Int is pid: selectedPid:current();
 		if { pid <= 0 || !processProvider:supportsAction(action: action) } then { return; }
 		local String is label: ProcessActionMeta:label(action: action);
 		local String is name: processNameForPid(pid: pid);
@@ -313,17 +301,17 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		local Boolean is isSelf: pid == selfPid;
 		pendingAction: action;
 		pendingPid: pid;
-		confirmActionLabelEm:emit(value: label);
+		confirmActionLabel:emit(value: label);
 		if { isSelf } then {
-			confirmKindEm:emit(value: ToastKind:ERROR);
-			confirmTitleEm:emit(value: "{{label}} Spectate?");
-			confirmMessageEm:emit(value: "{{target}} is Spectate itself — this may freeze or close the monitor.");
+			confirmKind:emit(value: ToastKind:ERROR);
+			confirmTitle:emit(value: "{{label}} Spectate?");
+			confirmMessage:emit(value: "{{target}} is Spectate itself — this may freeze or close the monitor.");
 		} else {
-			confirmKindEm:emit(value: if({ action == ProcessAction:KILL }, { ToastKind:ERROR }, { ToastKind:WARNING }));
-			confirmTitleEm:emit(value: "{{label}} process?");
-			confirmMessageEm:emit(value: "Send {{label}} to {{target}}?");
+			confirmKind:emit(value: if({ action == ProcessAction:KILL }, { ToastKind:ERROR }, { ToastKind:WARNING }));
+			confirmTitle:emit(value: "{{label}} process?");
+			confirmMessage:emit(value: "Send {{label}} to {{target}}?");
 		}
-		confirmVisibleEm:emit(value: true);
+		confirmVisible:emit(value: true);
 	}
 
 	replace Function is pauseSelected(){ onProcessAction(action: ProcessAction:PAUSE); }
@@ -344,6 +332,6 @@ Class of IProcessCoordinator is ProcessCoordinator{
 
 	replace Function is cancelPendingAction(){
 		pendingPid: -1;
-		confirmVisibleEm:emit(value: false);
+		confirmVisible:emit(value: false);
 	}
 }

@@ -20,7 +20,7 @@ Class is ProcessTreeView{
 	## @return: Declarative Process Tree [Node] tree.
 	held Function of Node is build(IProcessCoordinator is proc){
 		local Node is tree: TreeView(
-			rootsEmitter: proc:processTreeRoots(),
+			rootsEmitter: proc:processTreeRoots,
 			columnHeaders: Array([MonitorLabels:PROCESS, MonitorLabels:USER, MonitorLabels:GROUP, MonitorLabels:PID]),
 			showColumnLeaders: true,
 			showBorder: true,

@@ -21,8 +21,8 @@ Class is StatusBarView{
 	held Function of Node is build(IShellCoordinator is shell){
 		local Node is themeIcon: ZStack(
 			children: Array([
-				ImageSvg(svg: shell:sunIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isLightTheme()) as Node,
-				ImageSvg(svg: shell:moonIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isDarkTheme()) as Node
+				ImageSvg(svg: shell:sunIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isLightTheme) as Node,
+				ImageSvg(svg: shell:moonIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isDarkTheme) as Node
 			])
 		);
 		local Node is themeBtn: Clickable(
@@ -34,7 +34,7 @@ Class is StatusBarView{
 				crossAlign: Align:CENTER,
 				children: Array([
 					themeIcon,
-					Label(text: shell:themeLabel()) as Node
+					Label(text: shell:themeLabel) as Node
 				])
 			) as Node
 		);
@@ -45,12 +45,12 @@ Class is StatusBarView{
 			onClick: shell:openAbout
 		);
 		return Bar(
-			centerText: shell:shortcutHint(),
+			centerText: shell:shortcutHint,
 			leftWidgets: Array([
 				ImageSvg(svg: shell:refreshIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true) as Node,
 				SelectDropdown(
-					optionsEmitter: shell:refreshRateOptions(),
-					selectedIndex: shell:refreshRateIndex(),
+					optionsEmitter: shell:refreshRateOptions,
+					selectedIndex: shell:refreshRateIndex,
 					compact: true,
 					tooltip: 'Monitor refresh rate',
 					onSelect: shell:onRefreshRateChange

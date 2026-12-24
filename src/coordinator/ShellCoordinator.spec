@@ -36,16 +36,16 @@ Class of IShellCoordinator is ShellCoordinator{
 	];
 	local IShellSettingsStore is store;
 	local Function(Int) is onRefreshMsChanged: local Function(Int is _ms){};
-	local StringListEmitter is tabTitlesEm: (initial: titles);
-	local IntEmitter is selectedTabEm: (initial: 2);
-	local StringListEmitter is refreshRateOptionsEm: (initial: ShellCoordinator:buildRateLabels(list: rates));
-	local IntEmitter is refreshRateIndexEm: (initial: ShellCoordinator:indexForRateMs(list: rates, targetMs: RefreshRate:NORMAL_1S:value()));
-	local EnumEmitter of ThemePreset is themePresetEm: (initial: ThemePreset:LIGHT);
-	local TextEmitter is themeLabelEm: (initial: MonitorLabels:LIGHT);
-	local BoolEmitter is isDarkThemeEm: (initial: false);
-	local BoolEmitter is isLightThemeEm: (initial: true);
-	local BoolEmitter is aboutOpenEm: (initial: false);
-	local TextEmitter is shortcutHintEm: (initial: ShellCoordinator:hintForTab(tab: MonitorTab:ACTIVITY_MONITOR));
+	replace StringListEmitter is tabTitles: (initial: titles);
+	replace IntEmitter is selectedTab: (initial: 2);
+	replace StringListEmitter is refreshRateOptions: (initial: ShellCoordinator:buildRateLabels(list: rates));
+	replace IntEmitter is refreshRateIndex: (initial: ShellCoordinator:indexForRateMs(list: rates, targetMs: RefreshRate:NORMAL_1S:value()));
+	replace EnumEmitter of ThemePreset is themePreset: (initial: ThemePreset:LIGHT);
+	replace BoolEmitter is isDarkTheme: (initial: false);
+	replace BoolEmitter is isLightTheme: isDarkTheme:not();
+	replace TextEmitter is themeLabel: isDarkTheme:mapText(whenTrue: MonitorLabels:DARK, whenFalse: MonitorLabels:LIGHT);
+	replace BoolEmitter is aboutOpen: (initial: false);
+	replace TextEmitter is shortcutHint: (initial: ShellCoordinator:hintForTab(tab: MonitorTab:ACTIVITY_MONITOR));
 
 	local held Function of String is hintForTab(MonitorTab is tab){
 		return match(on: tab, when: [
@@ -95,37 +95,24 @@ Class of IShellCoordinator is ShellCoordinator{
 		:onRefreshMsChanged: onRefreshMsChanged;
 		applyThemeState(preset: store:loadThemePreset());
 		local Int is savedRate: store:loadRefreshRateMs();
-		refreshRateIndexEm:emit(value: ShellCoordinator:indexForRateMs(list: rates, targetMs: savedRate));
+		refreshRateIndex:emit(value: ShellCoordinator:indexForRateMs(list: rates, targetMs: savedRate));
 		local Int is savedTab: store:loadSelectedTab();
 		if { savedTab >= 0 && savedTab < titles:length() } then {
-			selectedTabEm:emit(value: savedTab);
-			shortcutHintEm:emit(value: ShellCoordinator:hintForTab(tab: tabs:get(index: savedTab, default: MonitorTab:PROCESS_TREE)));
+			selectedTab:emit(value: savedTab);
+			shortcutHint:emit(value: ShellCoordinator:hintForTab(tab: tabs:get(index: savedTab, default: MonitorTab:PROCESS_TREE)));
 		}
 	}
 
 	local Function is applyThemeState(ThemePreset is preset){
 		local Boolean is isDark: preset == ThemePreset:DARK;
-		themePresetEm:emit(value: preset);
-		themeLabelEm:emit(value: if({ isDark }, { MonitorLabels:DARK }, { MonitorLabels:LIGHT }));
-		isDarkThemeEm:emit(value: isDark);
-		isLightThemeEm:emit(value: !isDark);
+		themePreset:emit(value: preset);
+		isDarkTheme:emit(value: isDark);
 	}
-
-	replace Function of StringListEmitter is tabTitles(){ tabTitlesEm }
-	replace Function of IntEmitter is selectedTab(){ selectedTabEm }
-	replace Function of StringListEmitter is refreshRateOptions(){ refreshRateOptionsEm }
-	replace Function of IntEmitter is refreshRateIndex(){ refreshRateIndexEm }
 
 	replace Function of Int is refreshRateMs(){
-		rates:get(index: refreshRateIndexEm:current(), default: RefreshRate:NORMAL_1S):value()
+		rates:get(index: refreshRateIndex:current(), default: RefreshRate:NORMAL_1S):value()
 	}
 
-	replace Function of EnumEmitter of ThemePreset is themePreset(){ themePresetEm }
-	replace Function of TextEmitter is themeLabel(){ themeLabelEm }
-	replace Function of BoolEmitter is isDarkTheme(){ isDarkThemeEm }
-	replace Function of BoolEmitter is isLightTheme(){ isLightThemeEm }
-	replace Function of BoolEmitter is aboutOpen(){ aboutOpenEm }
-	replace Function of TextEmitter is shortcutHint(){ shortcutHintEm }
 	replace Function of String is sunIcon(){ MonitorIcons:load(path: MonitorIcons:SUN) }
 	replace Function of String is moonIcon(){ MonitorIcons:load(path: MonitorIcons:MOON) }
 	replace Function of String is aboutIcon(){ MonitorIcons:load(path: MonitorIcons:ABOUT) }
@@ -133,14 +120,14 @@ Class of IShellCoordinator is ShellCoordinator{
 
 	replace Function is onTabChange(Int is idx){
 		if { idx < 0 || idx >= titles:length() } then { return; }
-		selectedTabEm:emit(value: idx);
-		shortcutHintEm:emit(value: ShellCoordinator:hintForTab(tab: tabs:get(index: idx, default: MonitorTab:PROCESS_TREE)));
+		selectedTab:emit(value: idx);
+		shortcutHint:emit(value: ShellCoordinator:hintForTab(tab: tabs:get(index: idx, default: MonitorTab:PROCESS_TREE)));
 		store:saveSelectedTab(index: idx);
 	}
 
 	replace Function is onRefreshRateChange(Int is idx){
 		if { idx < 0 || idx >= rates:length() } then { return; }
-		refreshRateIndexEm:emit(value: idx);
+		refreshRateIndex:emit(value: idx);
 		local Int is ms: rates:get(index: idx, default: RefreshRate:NORMAL_1S):value();
 		store:saveRefreshRateMs(ms: ms);
 		local Function(Int) is cb: onRefreshMsChanged;
@@ -148,11 +135,11 @@ Class of IShellCoordinator is ShellCoordinator{
 	}
 
 	replace Function is toggleTheme(){
-		local ThemePreset is next: if({ themePresetEm:current() == ThemePreset:DARK }, { ThemePreset:LIGHT }, { ThemePreset:DARK });
+		local ThemePreset is next: if({ themePreset:current() == ThemePreset:DARK }, { ThemePreset:LIGHT }, { ThemePreset:DARK });
 		applyThemeState(preset: next);
 		store:saveThemePreset(preset: next);
 	}
 
-	replace Function is openAbout(){ aboutOpenEm:emit(value: true); }
-	replace Function is closeAbout(){ aboutOpenEm:emit(value: false); }
+	replace Function is openAbout(){ aboutOpen:emit(value: true); }
+	replace Function is closeAbout(){ aboutOpen:emit(value: false); }
 }

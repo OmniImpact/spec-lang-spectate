@@ -11,99 +11,61 @@ Interface is IActivityCoordinator{
 	];
 
 	## Emits the active history window button label (e.g. `'30s'`).
-	##
-	## @return: Reactive text emitter of the formatted window duration.
-	Function of TextEmitter is cpuWindowLabel();
+	TextEmitter is cpuWindowLabel;
 
 	## Emits the text inside the history window popover input.
-	##
-	## @return: Reactive text emitter of the editable seconds input.
-	Function of TextEmitter is cpuWindowInput();
+	TextEmitter is cpuWindowInput;
 
 	## Emits whether the history-window popover is open.
-	##
-	## @return: Reactive boolean emitter for popover visibility.
-	Function of BoolEmitter is cpuPopoverOpen();
+	BoolEmitter is cpuPopoverOpen;
 
 	## Emits whether the bottom third displays the per-core bar chart.
-	##
-	## @return: Reactive boolean emitter for per-core bar visibility.
-	Function of BoolEmitter is showCoreBars();
+	BoolEmitter is showCoreBars;
 
 	## Emits whether the CPU temperature arc gauge is visible.
-	##
-	## @return: Reactive boolean emitter for temperature gauge visibility.
-	Function of BoolEmitter is showCpuTemp();
+	BoolEmitter is showCpuTemp;
 
 	## Emits `true` when the temperature gauge is shown alone (without core bars) and should center.
-	##
-	## @return: Reactive boolean emitter for centered gauge layout.
-	Function of BoolEmitter is centerTempGauge();
+	BoolEmitter is centerTempGauge;
 
 	## Emits the current CPU package temperature in °C (for arc fill and thresholds).
-	##
-	## @return: Reactive float emitter of CPU temperature in Celsius.
-	Function of FloatEmitter is cpuTempC();
+	FloatEmitter is cpuTempC;
 
 	## Emits the formatted temperature label with unit (e.g. `'62.5°C'` or `'144.5°F'`).
-	##
-	## @return: Reactive text emitter of the formatted temperature.
-	Function of TextEmitter is cpuTempLabel();
+	TextEmitter is cpuTempLabel;
 
 	## Emits the formatted live CPU frequency label (e.g. `'3.4 GHz'`), falling back to `'Temperature'`.
-	##
-	## @return: Reactive text emitter for the temperature gauge bottom label.
-	Function of TextEmitter is cpuFreqLabel();
+	TextEmitter is cpuFreqLabel;
 
 	## Emits whether the Swap usage arc gauge is visible beside the Memory chart.
-	##
-	## @return: Reactive boolean emitter for Swap gauge visibility.
-	Function of BoolEmitter is showSwap();
+	BoolEmitter is showSwap;
 
 	## Emits current Swap usage percentage (`0.0..100.0`) for the Swap arc gauge.
-	##
-	## @return: Reactive float emitter of Swap fill percentage.
-	Function of FloatEmitter is swapUsedPct();
+	FloatEmitter is swapUsedPct;
 
 	## Emits formatted used Swap text for the top of the gauge fraction (e.g. `'1.3 GB'`).
-	##
-	## @return: Reactive text emitter of used Swap capacity.
-	Function of TextEmitter is swapUsedLabel();
+	TextEmitter is swapUsedLabel;
 
 	## Emits formatted total Swap text for the bottom of the gauge fraction (e.g. `'8 GB'`).
-	##
-	## @return: Reactive text emitter of total Swap capacity.
-	Function of TextEmitter is swapTotalLabel();
+	TextEmitter is swapTotalLabel;
 
 	## Emits immutable per-core [ChartSeries] snapshots for the stacked-line chart.
-	##
-	## @return: Reactive list emitter of per-core CPU series.
-	Function of ListEmitter of ChartSeries is cpuSeries();
+	ListEmitter of ChartSeries is cpuSeries;
 
 	## Emits immutable per-core CPU% snapshots (0.0..100.0) for the bar chart.
-	##
-	## @return: Reactive list emitter of per-core CPU percentages.
-	Function of ListEmitter of Float is cpuCoreBars();
+	ListEmitter of Float is cpuCoreBars;
 
 	## Emits immutable stacked memory [ChartSeries] snapshots (`Used`, `Buffers`, `Cached` in GB).
-	##
-	## @return: Reactive list emitter of stacked memory series.
-	Function of ListEmitter of ChartSeries is memorySeries();
+	ListEmitter of ChartSeries is memorySeries;
 
 	## Emits immutable GPU utilization [ChartSeries] snapshot (empty when no GPU is present).
-	##
-	## @return: Reactive list emitter of GPU utilization series.
-	Function of ListEmitter of ChartSeries is gpuUsageSeries();
+	ListEmitter of ChartSeries is gpuUsageSeries;
 
 	## Emits immutable GPU VRAM utilization [ChartSeries] snapshot (empty when no GPU is present).
-	##
-	## @return: Reactive list emitter of GPU memory series.
-	Function of ListEmitter of ChartSeries is gpuMemorySeries();
+	ListEmitter of ChartSeries is gpuMemorySeries;
 
 	## Emits the stacked-chart upper Y bound (`coreCount * 100.0`, minimum `100.0`).
-	##
-	## @return: Reactive float emitter for the CPU stacked Y ceiling.
-	Function of FloatEmitter is maxStackedY();
+	FloatEmitter is maxStackedY;
 
 	## Returns the active history window sample capacity.
 	##
@@ -111,39 +73,25 @@ Interface is IActivityCoordinator{
 	Function of Int is maxSamples();
 
 	## Emits the OS name footer text.
-	##
-	## @return: Reactive text emitter of the host OS label.
-	Function of TextEmitter is cpuSummary();
+	TextEmitter is cpuSummary;
 
 	## Emits the CPU chart title including model name and core count.
-	##
-	## @return: Reactive text emitter of the CPU GroupBox title.
-	Function of TextEmitter is cpuTitle();
+	TextEmitter is cpuTitle;
 
 	## Emits the memory chart title including total RAM in GB.
-	##
-	## @return: Reactive text emitter of the Memory GroupBox title.
-	Function of TextEmitter is memoryTitle();
+	TextEmitter is memoryTitle;
 
 	## Emits the memory chart upper Y bound in GB (minimum `1.0`).
-	##
-	## @return: Reactive float emitter of total memory in GB.
-	Function of FloatEmitter is memoryMaxGb();
+	FloatEmitter is memoryMaxGb;
 
 	## Emits the GPU usage chart title including GPU model name.
-	##
-	## @return: Reactive text emitter of the GPU usage GroupBox title.
-	Function of TextEmitter is gpuUsageTitle();
+	TextEmitter is gpuUsageTitle;
 
 	## Emits the GPU memory chart title including total VRAM size.
-	##
-	## @return: Reactive text emitter of the GPU memory GroupBox title.
-	Function of TextEmitter is gpuMemoryTitle();
+	TextEmitter is gpuMemoryTitle;
 
 	## Emits the GPU memory chart upper Y bound in GB (minimum `1.0`).
-	##
-	## @return: Reactive float emitter of total VRAM in GB.
-	Function of FloatEmitter is gpuMemoryMaxGb();
+	FloatEmitter is gpuMemoryMaxGb;
 
 	## Returns the pre-loaded SVG markup for the per-core bars toggle icon.
 	##

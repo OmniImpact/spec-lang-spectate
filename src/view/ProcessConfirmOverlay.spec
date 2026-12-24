@@ -20,7 +20,7 @@ Class is ProcessConfirmOverlay{
 	## @return: Overlay [Node] bound to `proc:confirmVisible()`.
 	held Function of Node is build(IProcessCoordinator is proc){
 		local Button is confirmBtn: (
-			label: proc:confirmActionLabel(),
+			label: proc:confirmActionLabel,
 			onClick: proc:confirmPendingAction
 		);
 		local Button is cancelBtn: (
@@ -28,15 +28,15 @@ Class is ProcessConfirmOverlay{
 			onClick: proc:cancelPendingAction
 		);
 		local Toast is toast: (
-			titleEmitter: proc:confirmTitle(),
-			messageEmitter: proc:confirmMessage(),
-			kindEmitter: proc:confirmKind(),
+			titleEmitter: proc:confirmTitle,
+			messageEmitter: proc:confirmMessage,
+			kindEmitter: proc:confirmKind,
 			showCloseButton: true,
 			actions: Array([confirmBtn as Node, cancelBtn as Node]),
 			onDismiss: proc:cancelPendingAction
 		);
 		return Column(
-			visible: proc:confirmVisible(),
+			visible: proc:confirmVisible,
 			flexFlags: Array([true, false]),
 			children: Array([
 				Node(),

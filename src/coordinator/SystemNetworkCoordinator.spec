@@ -22,19 +22,19 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 	local Array of Float is rxHist: Array();
 	local Array of Float is txHist: Array();
 
-	local TextEmitter is hostnameEm: (initial: MonitorLabels:UNKNOWN);
-	local TextEmitter is osEm: (initial: MonitorLabels:UNKNOWN);
-	local TextEmitter is kernelEm: (initial: MonitorLabels:UNKNOWN);
-	local TextEmitter is archEm: (initial: MonitorLabels:UNKNOWN);
-	local TextEmitter is cpuEm: (initial: MonitorLabels:UNKNOWN);
-	local TextEmitter is gpuEm: (initial: MonitorLabels:NONE_DETECTED);
-	local TextEmitter is uptimeEm: (initial: '0s');
-	local TextEmitter is loadAvgEm: (initial: '0.00 · 0.00 · 0.00');
-	local TextEmitter is netTitleEm: (initial: MonitorLabels:NETWORK);
-	local ListEmitter of ChartSeries is netSeriesEm: ();
-	local FloatEmitter is netMaxMbEm: (initial: 1.0);
-	local ListEmitter of NetInterfaceRow is ifacesEm: ();
-	local TextEmitter is footerEm: (initial: '');
+	replace TextEmitter is hostnameLabel: (initial: MonitorLabels:UNKNOWN);
+	replace TextEmitter is osLabel: (initial: MonitorLabels:UNKNOWN);
+	replace TextEmitter is kernelLabel: (initial: MonitorLabels:UNKNOWN);
+	replace TextEmitter is archLabel: (initial: MonitorLabels:UNKNOWN);
+	replace TextEmitter is cpuLabel: (initial: MonitorLabels:UNKNOWN);
+	replace TextEmitter is gpuLabel: (initial: MonitorLabels:NONE_DETECTED);
+	replace TextEmitter is uptimeLabel: (initial: '0s');
+	replace TextEmitter is loadAvgLabel: (initial: '0.00 · 0.00 · 0.00');
+	replace TextEmitter is networkTitle: (initial: MonitorLabels:NETWORK);
+	replace ListEmitter of ChartSeries is networkSeries: ();
+	replace FloatEmitter is networkMaxMb: (initial: 1.0);
+	replace ListEmitter of NetInterfaceRow is interfaces: ();
+	replace TextEmitter is footerSummary: (initial: '');
 
 	## Initializes [SystemNetworkCoordinator] with [provider], [hardwareInfo], and optional [refreshMs].
 	##
@@ -48,12 +48,12 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 	){
 		:provider: provider;
 		:refreshMs: if { refreshMs > 0 } then { refreshMs } else { 1000 };
-		if { hardwareInfo:hostname:length() > 0 } then { hostnameEm:emit(value: hardwareInfo:hostname); }
-		if { hardwareInfo:osName:length() > 0 } then { osEm:emit(value: hardwareInfo:osName); }
-		if { hardwareInfo:kernel:length() > 0 } then { kernelEm:emit(value: hardwareInfo:kernel); }
-		if { hardwareInfo:arch:length() > 0 } then { archEm:emit(value: hardwareInfo:arch); }
-		if { hardwareInfo:cpuModel:length() > 0 } then { cpuEm:emit(value: hardwareInfo:cpuModel); }
-		if { hardwareInfo:gpuModel:length() > 0 } then { gpuEm:emit(value: hardwareInfo:gpuModel); }
+		if { hardwareInfo:hostname:length() > 0 } then { hostnameLabel:emit(value: hardwareInfo:hostname); }
+		if { hardwareInfo:osName:length() > 0 } then { osLabel:emit(value: hardwareInfo:osName); }
+		if { hardwareInfo:kernel:length() > 0 } then { kernelLabel:emit(value: hardwareInfo:kernel); }
+		if { hardwareInfo:arch:length() > 0 } then { archLabel:emit(value: hardwareInfo:arch); }
+		if { hardwareInfo:cpuModel:length() > 0 } then { cpuLabel:emit(value: hardwareInfo:cpuModel); }
+		if { hardwareInfo:gpuModel:length() > 0 } then { gpuLabel:emit(value: hardwareInfo:gpuModel); }
 		applySnapshot(snap: SystemNetworkCoordinator:sampleSnapshot(provider: provider));
 	}
 
@@ -99,12 +99,12 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 			if { v > peak } then { peak: v; }
 		}
 		local Float is ceilY: if { peak < 0.8 } then { 1.0 } else { peak * 1.2 };
-		netMaxMbEm:emit(value: ceilY);
+		networkMaxMb:emit(value: ceilY);
 		local Array of Float is rxCopy: Array();
 		times rxHist:length() { (Int is i) rxCopy:add(item: rxHist:get(index: i, default: 0.0)); }
 		local Array of Float is txCopy: Array();
 		times txHist:length() { (Int is j) txCopy:add(item: txHist:get(index: j, default: 0.0)); }
-		netSeriesEm:emit(value: [
+		networkSeries:emit(value: [
 			ChartSeries(name: MonitorLabels:RX, color: ChartColor:PASSIVE, values: rxCopy, strokeWidthPt: 1.8),
 			ChartSeries(name: MonitorLabels:TX, color: ChartColor:ALERT, values: txCopy, strokeWidthPt: 1.8)
 		]);
@@ -115,11 +115,11 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 	## @param snap: Latest host status and network interface counters snapshot.
 	Function is applySnapshot(NetworkSnapshot is snap){
 		local HostStatus is hs: snap:hostStatus;
-		uptimeEm:emit(value: FormatUtil:formatUptime(seconds: hs:uptimeSec));
+		uptimeLabel:emit(value: FormatUtil:formatUptime(seconds: hs:uptimeSec));
 		local String is l1: if { hs:load1:length() > 0 } then { hs:load1 } else { '0.00' };
 		local String is l5: if { hs:load5:length() > 0 } then { hs:load5 } else { '0.00' };
 		local String is l15: if { hs:load15:length() > 0 } then { hs:load15 } else { '0.00' };
-		loadAvgEm:emit(value: "{{l1}} · {{l5}} · {{l15}}");
+		loadAvgLabel:emit(value: "{{l1}} · {{l5}} · {{l15}}");
 
 		local Int is elapsedMs: if { prevSampleMs > 0 && snap:sampledAtMs > prevSampleMs } then { snap:sampledAtMs - prevSampleMs } else { 0 };
 		local Map[String, NetInterfaceStats] is nextPrev: Map();
@@ -165,25 +165,11 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 		while { rxHist:length() > cap } { rxHist:removeAt(index: 0); }
 		while { txHist:length() > cap } { txHist:removeAt(index: 0); }
 
-		netTitleEm:emit(value: "{{MonitorLabels:NETWORK}} · {{MonitorLabels:RX}} {{FormatUtil:formatRateMb(tenths: aggRxTenths)}} · {{MonitorLabels:TX}} {{FormatUtil:formatRateMb(tenths: aggTxTenths)}}");
-		ifacesEm:emit(value: rows);
+		networkTitle:emit(value: "{{MonitorLabels:NETWORK}} · {{MonitorLabels:RX}} {{FormatUtil:formatRateMb(tenths: aggRxTenths)}} · {{MonitorLabels:TX}} {{FormatUtil:formatRateMb(tenths: aggTxTenths)}}");
+		interfaces:emit(value: rows);
 		local Int is count: rows:length();
 		local String is noun: if { count == 1 } then { 'interface' } else { 'interfaces' };
-		footerEm:emit(value: "{{count}} {{noun}} · Total {{MonitorLabels:RX}} {{FormatUtil:formatGbFromBytes(bytes: aggRxBytes)}} · {{MonitorLabels:TX}} {{FormatUtil:formatGbFromBytes(bytes: aggTxBytes)}}");
+		footerSummary:emit(value: "{{count}} {{noun}} · Total {{MonitorLabels:RX}} {{FormatUtil:formatGbFromBytes(bytes: aggRxBytes)}} · {{MonitorLabels:TX}} {{FormatUtil:formatGbFromBytes(bytes: aggTxBytes)}}");
 		publishChart();
 	}
-
-	replace Function of TextEmitter is hostnameLabel(){ hostnameEm }
-	replace Function of TextEmitter is osLabel(){ osEm }
-	replace Function of TextEmitter is kernelLabel(){ kernelEm }
-	replace Function of TextEmitter is archLabel(){ archEm }
-	replace Function of TextEmitter is cpuLabel(){ cpuEm }
-	replace Function of TextEmitter is gpuLabel(){ gpuEm }
-	replace Function of TextEmitter is uptimeLabel(){ uptimeEm }
-	replace Function of TextEmitter is loadAvgLabel(){ loadAvgEm }
-	replace Function of TextEmitter is networkTitle(){ netTitleEm }
-	replace Function of ListEmitter of ChartSeries is networkSeries(){ netSeriesEm }
-	replace Function of FloatEmitter is networkMaxMb(){ netMaxMbEm }
-	replace Function of ListEmitter of NetInterfaceRow is interfaces(){ ifacesEm }
-	replace Function of TextEmitter is footerSummary(){ footerEm }
 }

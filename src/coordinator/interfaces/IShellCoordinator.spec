@@ -11,24 +11,16 @@ Interface is IShellCoordinator{
 	];
 
 	## Emits the ordered titles for the top-level tabs.
-	##
-	## @return: Reactive string-list emitter of tab titles.
-	Function of StringListEmitter is tabTitles();
+	StringListEmitter is tabTitles;
 
 	## Emits the index of the currently selected tab.
-	##
-	## @return: Reactive integer emitter of the active tab index.
-	Function of IntEmitter is selectedTab();
+	IntEmitter is selectedTab;
 
 	## Emits the ordered labels for the refresh-rate dropdown.
-	##
-	## @return: Reactive string-list emitter of refresh-rate labels.
-	Function of StringListEmitter is refreshRateOptions();
+	StringListEmitter is refreshRateOptions;
 
 	## Emits the selected index in [refreshRateOptions].
-	##
-	## @return: Reactive integer emitter of the active refresh-rate index.
-	Function of IntEmitter is refreshRateIndex();
+	IntEmitter is refreshRateIndex;
 
 	## Returns the active refresh interval in milliseconds.
 	##
@@ -36,34 +28,22 @@ Interface is IShellCoordinator{
 	Function of Int is refreshRateMs();
 
 	## Emits the active [ThemePreset] (`LIGHT` or `DARK`).
-	##
-	## @return: Reactive enum emitter of the active theme preset.
-	Function of EnumEmitter of ThemePreset is themePreset();
+	EnumEmitter of ThemePreset is themePreset;
 
-	## Emits the label shown on the theme toggle button.
-	##
-	## @return: Reactive text emitter (`'Light'` or `'Dark'`).
-	Function of TextEmitter is themeLabel();
+	## Emits the label shown on the theme toggle button (`'Light'` or `'Dark'`).
+	TextEmitter is themeLabel;
 
 	## Emits `true` when the active theme is dark.
-	##
-	## @return: Reactive boolean emitter for dark-theme state.
-	Function of BoolEmitter is isDarkTheme();
+	BoolEmitter is isDarkTheme;
 
 	## Emits `true` when the active theme is light.
-	##
-	## @return: Reactive boolean emitter for light-theme state.
-	Function of BoolEmitter is isLightTheme();
+	BoolEmitter is isLightTheme;
 
 	## Emits whether the About dialog is open.
-	##
-	## @return: Reactive boolean emitter for About dialog visibility.
-	Function of BoolEmitter is aboutOpen();
+	BoolEmitter is aboutOpen;
 
 	## Emits context-sensitive keyboard shortcut hints for the currently active tab.
-	##
-	## @return: Reactive text emitter displayed centered in the bottom status bar.
-	Function of TextEmitter is shortcutHint();
+	TextEmitter is shortcutHint;
 
 	## Returns the pre-loaded SVG markup for the light-theme sun icon.
 	##

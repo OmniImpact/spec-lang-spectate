@@ -22,17 +22,17 @@ Class is ProcessFooterView{
 		return Bar(
 			leftWidgets: Array([
 				SelectDropdown(
-					optionsEmitter: proc:processFilterOptions(),
-					selectedIndex: proc:processFilterIndex(),
+					optionsEmitter: proc:processFilterOptions,
+					selectedIndex: proc:processFilterIndex,
 					compact: true,
 					tooltip: 'Filter displayed processes',
 					onSelect: proc:onProcessFilterChange
 				) as Node,
-				Label(text: proc:processSummary()) as Node
+				Label(text: proc:processSummary) as Node
 			]),
 			rightWidgets: Array([
 				TextInput(
-					text: proc:searchQuery(),
+					text: proc:searchQuery,
 					placeholder: MonitorLabels:FILTER_PLACEHOLDER,
 					clearable: true,
 					minWidthPt: 100.0,

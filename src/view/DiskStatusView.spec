@@ -77,19 +77,19 @@ Class is DiskStatusView{
 	## @return: Declarative Disk Status [Node] tree.
 	held Function of Node is build(IDiskCoordinator is disk){
 		local ListColumn of DiskVolumeRow is volCol: (
-			items: disk:volumes(),
+			items: disk:volumes,
 			gapPt: 8.0,
 			itemBuilder: DiskStatusView:buildVolumeBox
 		);
 		local ListColumn of DiskIoRow is unmatchedCol: (
-			items: disk:unmatchedIo(),
+			items: disk:unmatchedIo,
 			gapPt: 6.0,
 			itemBuilder: DiskStatusView:buildUnmatchedIoCard
 		);
 		local Node is otherBox: GroupBox(
 			title: MonitorLabels:OTHER_DEVICES,
 			paddingPt: 8.0,
-			visible: disk:hasUnmatchedIo(),
+			visible: disk:hasUnmatchedIo,
 			child: unmatchedCol as Node
 		);
 		local Node is content: Padding(
@@ -102,7 +102,7 @@ Class is DiskStatusView{
 		local Node is scroll: ScrollView(child: content, horizontal: false, compact: true);
 		local Node is framed: Panel(paddingPt: 2.0, child: scroll);
 		local Node is footer: Bar(
-			leftText: disk:summary(),
+			leftText: disk:summary,
 			drawTopBorder: true,
 			drawBottomBorder: false
 		);

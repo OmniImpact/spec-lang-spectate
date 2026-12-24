@@ -25,31 +25,31 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 	local Function(Int) is onOpacityChanged: local Function(Int is _pct){};
 	local Function() is onExited: local Function(){};
 
-	local StringListEmitter is tabTitlesEm: (initial: [MonitorLabels:TAB_STATUS, MonitorLabels:TAB_MANAGE]);
-	local IntEmitter is selectedTabEm: (initial: 0);
-	local BoolEmitter is pinnedEm: (initial: false);
-	local BoolEmitter is opacityOpenEm: (initial: false);
-	local FloatEmitter is opacityPctEm: (initial: 100.0);
-	local ListEmitter of ChartSeries is cpuSeriesEm: ();
-	local ListEmitter of ChartSeries is memSeriesEm: ();
-	local FloatEmitter is memMaxMbEm: (initial: 64.0);
-	local ListEmitter of ChartSeries is gpuSeriesEm: ();
-	local ListEmitter of ChartSeries is netSeriesEm: ();
-	local ListEmitter of ChartSeries is ioSeriesEm: ();
-	local FloatEmitter is ioMaxMbEm: (initial: 1.0);
-	local TextEmitter is cpuTitleEm: (initial: MonitorLabels:CPU);
-	local TextEmitter is memTitleEm: (initial: MonitorLabels:MEM);
-	local TextEmitter is gpuTitleEm: (initial: MonitorLabels:GPU_TOTAL);
-	local BoolEmitter is hasGpuEm: (initial: false);
-	local BoolEmitter is noGpuEm: (initial: true);
-	local BoolEmitter is hasIoEm: (initial: false);
-	local TextEmitter is pidLabelEm: (initial: '');
-	local TextEmitter is ppidLabelEm: (initial: '-');
-	local TextEmitter is userGroupLabelEm: (initial: '-');
-	local TextEmitter is threadsLabelEm: (initial: '0');
-	local TextEmitter is handlesLabelEm: (initial: '0');
-	local TextEmitter is priorityLabelEm: (initial: '-');
-	local TextEmitter is exePathLabelEm: (initial: '-');
+	replace StringListEmitter is tabTitles: (initial: [MonitorLabels:TAB_STATUS, MonitorLabels:TAB_MANAGE]);
+	replace IntEmitter is selectedTab: (initial: 0);
+	replace BoolEmitter is pinned: (initial: false);
+	replace BoolEmitter is opacityOpen: (initial: false);
+	replace FloatEmitter is opacityPct: (initial: 100.0);
+	replace ListEmitter of ChartSeries is cpuSeries: ();
+	replace ListEmitter of ChartSeries is memSeries: ();
+	replace FloatEmitter is memMaxMb: (initial: 64.0);
+	replace ListEmitter of ChartSeries is gpuSeries: ();
+	replace ListEmitter of ChartSeries is netSeries: ();
+	replace ListEmitter of ChartSeries is ioSeries: ();
+	replace FloatEmitter is ioMaxMb: (initial: 1.0);
+	replace TextEmitter is cpuTitle: (initial: MonitorLabels:CPU);
+	replace TextEmitter is memTitle: (initial: MonitorLabels:MEM);
+	replace BoolEmitter is hasGpu: (initial: false);
+	replace BoolEmitter is noGpu: hasGpu:not();
+	replace TextEmitter is gpuTitle: hasGpu:mapText(whenTrue: MonitorLabels:GPU, whenFalse: MonitorLabels:GPU_TOTAL);
+	replace BoolEmitter is hasIo: (initial: false);
+	replace TextEmitter is pidLabel: (initial: '');
+	replace TextEmitter is ppidLabel: (initial: '-');
+	replace TextEmitter is userGroupLabel: (initial: '-');
+	replace TextEmitter is threadsLabel: (initial: '0');
+	replace TextEmitter is handlesLabel: (initial: '0');
+	replace TextEmitter is priorityLabel: (initial: '-');
+	replace TextEmitter is exePathLabel: (initial: '-');
 
 	local Array of Float is cpuHist: Array();
 	local Array of Float is memHist: Array();
@@ -87,10 +87,10 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 		:onPinChanged: onPinChanged;
 		:onOpacityChanged: onOpacityChanged;
 		:onExited: onExited;
-		pidLabelEm:emit(value: "{{pid}}");
-		if { ppid > 0 } then { ppidLabelEm:emit(value: "{{ppid}}"); }
+		pidLabel:emit(value: "{{pid}}");
+		if { ppid > 0 } then { ppidLabel:emit(value: "{{ppid}}"); }
 		if { user:length() > 0 || group:length() > 0 } then {
-			userGroupLabelEm:emit(value: if({ group:length() > 0 }, { "{{user}} / {{group}}" }, { user }));
+			userGroupLabel:emit(value: if({ group:length() > 0 }, { "{{user}} / {{group}}" }, { user }));
 		}
 		applySnapshot(snap: MiniMonitorCoordinator:sampleSnapshot(provider: provider, pid: pid, name: name, user: user, group: group, ppid: ppid));
 	}
@@ -198,7 +198,7 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 	}
 
 	local Function is publishCharts(){
-		cpuSeriesEm:emit(value: [ChartSeries(
+		cpuSeries:emit(value: [ChartSeries(
 			name: MonitorLabels:CPU,
 			values: copyArray(src: cpuHist),
 			color: ChartColor:ACCENT,
@@ -206,16 +206,16 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 			strokeWidthPt: 1.5
 		)]);
 		local Float is memPeak: maxIn(arr: memHist, floorVal: 1.0);
-		memMaxMbEm:emit(value: memPeak * 1.2);
-		memSeriesEm:emit(value: [ChartSeries(
+		memMaxMb:emit(value: memPeak * 1.2);
+		memSeries:emit(value: [ChartSeries(
 			name: MonitorLabels:MEM,
 			values: copyArray(src: memHist),
 			color: ChartColor:PASSIVE,
 			fillAlpha: 64,
 			strokeWidthPt: 1.5
 		)]);
-		if { hasGpuEm:current() } then {
-			gpuSeriesEm:emit(value: [ChartSeries(
+		if { hasGpu:current() } then {
+			gpuSeries:emit(value: [ChartSeries(
 				name: MonitorLabels:GPU,
 				values: copyArray(src: gpuHist),
 				color: ChartColor:POSITIVE,
@@ -223,18 +223,18 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 				strokeWidthPt: 1.5
 			)]);
 		} else {
-			gpuSeriesEm:emit(value: []);
+			gpuSeries:emit(value: []);
 		}
-		if { hasIoEm:current() } then {
+		if { hasIo:current() } then {
 			local Float is peakR: maxIn(arr: ioReadHist, floorVal: 0.1);
 			local Float is peakW: maxIn(arr: ioWriteHist, floorVal: peakR);
-			ioMaxMbEm:emit(value: peakW * 1.2);
-			ioSeriesEm:emit(value: [
+			ioMaxMb:emit(value: peakW * 1.2);
+			ioSeries:emit(value: [
 				ChartSeries(name: MonitorLabels:READ, values: copyArray(src: ioReadHist), color: ChartColor:POSITIVE, fillAlpha: 32, strokeWidthPt: 1.4),
 				ChartSeries(name: MonitorLabels:WRITE, values: copyArray(src: ioWriteHist), color: ChartColor:ALERT, fillAlpha: 32, strokeWidthPt: 1.4)
 			]);
 		} else {
-			ioSeriesEm:emit(value: []);
+			ioSeries:emit(value: []);
 		}
 	}
 
@@ -279,56 +279,29 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 		trimArray(arr: cpuHist, cap: cap);
 		trimArray(arr: memHist, cap: cap);
 		if { snap:gpuPct >= 0 } then {
-			hasGpuEm:emit(value: true);
-			noGpuEm:emit(value: false);
-			gpuTitleEm:emit(value: MonitorLabels:GPU);
+			hasGpu:emit(value: true);
 			gpuHist:add(item: snap:gpuPct as Float);
 			trimArray(arr: gpuHist, cap: cap);
 		}
 		if { snap:hasIo } then {
-			hasIoEm:emit(value: true);
+			hasIo:emit(value: true);
 			ioReadHist:add(item: rMbS);
 			ioWriteHist:add(item: wMbS);
 			trimArray(arr: ioReadHist, cap: cap);
 			trimArray(arr: ioWriteHist, cap: cap);
 		}
 
-		cpuTitleEm:emit(value: "{{MonitorLabels:CPU}} · {{FormatUtil:formatTenths(tenths: (cpuPct * 10.0 + 0.5) as Int)}}%");
-		memTitleEm:emit(value: "{{MonitorLabels:MEM}} · {{FormatUtil:formatMemoryKb(kb: snap:memKb)}}");
-		handlesLabelEm:emit(value: "{{snap:handles}}");
-		priorityLabelEm:emit(value: "{{snap:priority}}");
-		if { snap:exePath:length() > 0 } then { exePathLabelEm:emit(value: snap:exePath); }
+		cpuTitle:emit(value: "{{MonitorLabels:CPU}} · {{FormatUtil:formatTenths(tenths: (cpuPct * 10.0 + 0.5) as Int)}}%");
+		memTitle:emit(value: "{{MonitorLabels:MEM}} · {{FormatUtil:formatMemoryKb(kb: snap:memKb)}}");
+		handlesLabel:emit(value: "{{snap:handles}}");
+		priorityLabel:emit(value: "{{snap:priority}}");
+		if { snap:exePath:length() > 0 } then { exePathLabel:emit(value: snap:exePath); }
 		publishCharts();
 	}
 
 	replace Function of String is windowTitle(){ "{{targetName}} ({{targetPid}})" }
-	replace Function of StringListEmitter is tabTitles(){ tabTitlesEm }
-	replace Function of IntEmitter is selectedTab(){ selectedTabEm }
-	replace Function of BoolEmitter is pinned(){ pinnedEm }
 	replace Function of String is pinIcon(){ MonitorIcons:load(path: MonitorIcons:PIN) }
-	replace Function of BoolEmitter is opacityOpen(){ opacityOpenEm }
-	replace Function of FloatEmitter is opacityPct(){ opacityPctEm }
 	replace Function of String is opacityIcon(){ MonitorIcons:load(path: MonitorIcons:OPACITY) }
-	replace Function of ListEmitter of ChartSeries is cpuSeries(){ cpuSeriesEm }
-	replace Function of ListEmitter of ChartSeries is memSeries(){ memSeriesEm }
-	replace Function of FloatEmitter is memMaxMb(){ memMaxMbEm }
-	replace Function of ListEmitter of ChartSeries is gpuSeries(){ gpuSeriesEm }
-	replace Function of ListEmitter of ChartSeries is netSeries(){ netSeriesEm }
-	replace Function of ListEmitter of ChartSeries is ioSeries(){ ioSeriesEm }
-	replace Function of FloatEmitter is ioMaxMb(){ ioMaxMbEm }
-	replace Function of TextEmitter is cpuTitle(){ cpuTitleEm }
-	replace Function of TextEmitter is memTitle(){ memTitleEm }
-	replace Function of TextEmitter is gpuTitle(){ gpuTitleEm }
-	replace Function of BoolEmitter is hasGpu(){ hasGpuEm }
-	replace Function of BoolEmitter is noGpu(){ noGpuEm }
-	replace Function of BoolEmitter is hasIo(){ hasIoEm }
-	replace Function of TextEmitter is pidLabel(){ pidLabelEm }
-	replace Function of TextEmitter is ppidLabel(){ ppidLabelEm }
-	replace Function of TextEmitter is userGroupLabel(){ userGroupLabelEm }
-	replace Function of TextEmitter is threadsLabel(){ threadsLabelEm }
-	replace Function of TextEmitter is handlesLabel(){ handlesLabelEm }
-	replace Function of TextEmitter is priorityLabel(){ priorityLabelEm }
-	replace Function of TextEmitter is exePathLabel(){ exePathLabelEm }
 
 	replace Function of Boolean is canPause(){ provider:supportsAction(action: ProcessAction:PAUSE) }
 	replace Function of Boolean is canResume(){ provider:supportsAction(action: ProcessAction:RESUME) }
@@ -344,25 +317,25 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 	replace Function of String is killIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:KILL) }
 
 	replace Function is onTabChange(Int is idx){
-		if { idx >= 0 && idx <= 1 } then { selectedTabEm:emit(value: idx); }
+		if { idx >= 0 && idx <= 1 } then { selectedTab:emit(value: idx); }
 	}
 
 	replace Function is togglePin(){
-		local Boolean is next: !pinnedEm:current();
-		pinnedEm:emit(value: next);
+		local Boolean is next: !pinned:current();
+		pinned:emit(value: next);
 		local Function(Boolean) is cb: onPinChanged;
 		cb(next);
 	}
 
 	replace Function is toggleOpacityPopover(){
-		opacityOpenEm:emit(value: !opacityOpenEm:current());
+		opacityOpen:emit(value: !opacityOpen:current());
 	}
 
 	replace Function is onOpacityChange(Float is pct){
 		local Float is clamped: pct;
 		if { clamped < 20.0 } then { clamped: 20.0; }
 		if { clamped > 100.0 } then { clamped: 100.0; }
-		opacityPctEm:emit(value: clamped);
+		opacityPct:emit(value: clamped);
 		local Function(Int) is cb: onOpacityChanged;
 		cb((clamped + 0.5) as Int);
 	}

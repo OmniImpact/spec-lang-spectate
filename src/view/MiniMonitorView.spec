@@ -58,35 +58,35 @@ Class is MiniMonitorView{
 			flexFlags: Array([true, true, true]),
 			children: Array([
 				GroupBox(
-					title: mini:cpuTitle(),
+					title: mini:cpuTitle,
 					paddingPt: 4.0,
-					child: MiniMonitorView:miniChart(series: mini:cpuSeries(), maxY: 100.0, unitSuffix: '%', padLeft: 30.0)
+					child: MiniMonitorView:miniChart(series: mini:cpuSeries, maxY: 100.0, unitSuffix: '%', padLeft: 30.0)
 				),
 				GroupBox(
-					title: mini:memTitle(),
+					title: mini:memTitle,
 					paddingPt: 4.0,
-					child: MiniMonitorView:miniChart(series: mini:memSeries(), maxY: mini:memMaxMb(), unitSuffix: ' MB', padLeft: 38.0)
+					child: MiniMonitorView:miniChart(series: mini:memSeries, maxY: mini:memMaxMb, unitSuffix: ' MB', padLeft: 38.0)
 				),
 				GroupBox(
 					title: MonitorLabels:IO_RATE,
 					paddingPt: 4.0,
-					child: MiniMonitorView:miniChart(series: mini:ioSeries(), maxY: mini:ioMaxMb(), unitSuffix: '', padLeft: 24.0, fillAlpha: 32)
+					child: MiniMonitorView:miniChart(series: mini:ioSeries, maxY: mini:ioMaxMb, unitSuffix: '', padLeft: 24.0, fillAlpha: 32)
 				)
 			])
 		);
 		local Node is gpuBody: ZStack(children: Array([
-			MiniMonitorView:miniChart(series: mini:gpuSeries(), maxY: 100.0, unitSuffix: '%', padLeft: 28.0, visible: mini:hasGpu()),
-			MiniMonitorView:miniChart(series: activity:gpuUsageSeries(), maxY: 100.0, unitSuffix: '%', padLeft: 28.0, visible: mini:noGpu())
+			MiniMonitorView:miniChart(series: mini:gpuSeries, maxY: 100.0, unitSuffix: '%', padLeft: 28.0, visible: mini:hasGpu),
+			MiniMonitorView:miniChart(series: activity:gpuUsageSeries, maxY: 100.0, unitSuffix: '%', padLeft: 28.0, visible: mini:noGpu)
 		]));
 		local Node is gpuMemBody: MiniMonitorView:miniChart(
-			series: activity:gpuMemorySeries(),
-			maxY: activity:gpuMemoryMaxGb(),
+			series: activity:gpuMemorySeries,
+			maxY: activity:gpuMemoryMaxGb,
 			unitSuffix: '',
 			padLeft: 24.0
 		);
 		local Node is netBody: MiniMonitorView:miniChart(
-			series: sysNet:networkSeries(),
-			maxY: sysNet:networkMaxMb(),
+			series: sysNet:networkSeries,
+			maxY: sysNet:networkMaxMb,
 			unitSuffix: '',
 			padLeft: 24.0,
 			fillAlpha: 0
@@ -95,7 +95,7 @@ Class is MiniMonitorView{
 			gapPt: 6.0,
 			flexFlags: Array([true, true, true]),
 			children: Array([
-				GroupBox(title: mini:gpuTitle(), paddingPt: 4.0, child: gpuBody),
+				GroupBox(title: mini:gpuTitle, paddingPt: 4.0, child: gpuBody),
 				GroupBox(title: MonitorLabels:GPU_MEM_TOTAL, paddingPt: 4.0, child: gpuMemBody),
 				GroupBox(title: MonitorLabels:NET_RATE_TOTAL, paddingPt: 4.0, child: netBody)
 			])
@@ -125,12 +125,12 @@ Class is MiniMonitorView{
 		local Node is infoCol: Column(
 			gapPt: 3.0,
 			children: Array([
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PID, valEm: mini:pidLabel()),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PPID, valEm: mini:ppidLabel()),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_USER_GROUP, valEm: mini:userGroupLabel()),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_HANDLES, valEm: mini:handlesLabel()),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PRIORITY, valEm: mini:priorityLabel()),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PATH, valEm: mini:exePathLabel())
+				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PID, valEm: mini:pidLabel),
+				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PPID, valEm: mini:ppidLabel),
+				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_USER_GROUP, valEm: mini:userGroupLabel),
+				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_HANDLES, valEm: mini:handlesLabel),
+				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PRIORITY, valEm: mini:priorityLabel),
+				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PATH, valEm: mini:exePathLabel)
 			])
 		);
 		local Node is actions: Bar(
@@ -185,12 +185,12 @@ Class is MiniMonitorView{
 			child: ImageSvg(svg: mini:pinIcon(), widthPt: 13.0, heightPt: 13.0, useTint: true) as Node
 		);
 		local Node is opacityPopover: Panel(
-			visible: mini:opacityOpen(),
+			visible: mini:opacityOpen,
 			paddingPt: 6.0,
 			child: Slider(
 				minVal: 20.0,
 				maxVal: 100.0,
-				value: mini:opacityPct(),
+				value: mini:opacityPct,
 				step: 1.0,
 				widthPt: 110.0,
 				tooltip: 'Window opacity (%)',
@@ -198,9 +198,9 @@ Class is MiniMonitorView{
 			) as Node
 		);
 		local TabContainer is tabs: (
-			titlesEmitter: mini:tabTitles(),
+			titlesEmitter: mini:tabTitles,
 			pages: Array([MiniMonitorView:statusTab(mini: mini, activity: activity, sysNet: sysNet), MiniMonitorView:manageTab(mini: mini)]),
-			selectedIndex: mini:selectedTab(),
+			selectedIndex: mini:selectedTab,
 			onTabChange: mini:onTabChange
 		);
 		local Node is pinRow: Row(

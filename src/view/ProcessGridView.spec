@@ -24,7 +24,7 @@ Class is ProcessGridView{
 				MonitorLabels:PID, MonitorLabels:NAME, MonitorLabels:USER, MonitorLabels:GROUP,
 				MonitorLabels:PPID, MonitorLabels:CPU, MonitorLabels:MEMORY
 			]),
-			tableRowsEmitter: proc:processGridRows(),
+			tableRowsEmitter: proc:processGridRows,
 			expand: true,
 			flexCol: 1,
 			linkCol: 1,

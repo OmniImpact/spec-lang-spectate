@@ -15,10 +15,10 @@ Class of IDiskCoordinator is DiskCoordinator{
 	];
 
 	local IDiskProvider is diskProvider;
-	local ListEmitter of DiskVolumeRow is volumesEm: ();
-	local ListEmitter of DiskIoRow is unmatchedIoEm: ();
-	local BoolEmitter is hasUnmatchedIoEm: (initial: false);
-	local TextEmitter is summaryEm: (initial: '');
+	replace ListEmitter of DiskVolumeRow is volumes: ();
+	replace ListEmitter of DiskIoRow is unmatchedIo: ();
+	replace BoolEmitter is hasUnmatchedIo: (initial: false);
+	replace TextEmitter is summary: (initial: '');
 	local Map[String, DiskIoStats] is prevDiskIoByDev: Map();
 	local Int is prevDiskSampleMs: 0;
 	local Boolean is hasDiskIo: false;
@@ -177,9 +177,9 @@ Class of IDiskCoordinator is DiskCoordinator{
 
 		prevDiskIoByDev: nextIoByDev;
 		prevDiskSampleMs: snap:sampledAtMs;
-		volumesEm:emit(value: volRows);
-		unmatchedIoEm:emit(value: unmatched);
-		hasUnmatchedIoEm:emit(value: unmatched:length() > 0);
+		volumes:emit(value: volRows);
+		unmatchedIo:emit(value: unmatched);
+		hasUnmatchedIo:emit(value: unmatched:length() > 0);
 
 		local String is volWord: if({ snap:partitions:length() == 1 }, { 'volume' }, { 'volumes' });
 		local String is sumText: "{{snap:partitions:length()}} {{volWord}} · {{FormatUtil:formatGbFromBytes(bytes: usedBytesSum)}} / {{FormatUtil:formatGbFromBytes(bytes: totalBytesSum)}}";
@@ -188,11 +188,6 @@ Class of IDiskCoordinator is DiskCoordinator{
 			local String is wSum: FormatUtil:formatRateMb(tenths: totalWriteTenths);
 			sumText: "{{sumText}} · R {{rSum}} · W {{wSum}}";
 		}
-		summaryEm:emit(value: sumText);
+		summary:emit(value: sumText);
 	}
-
-	replace Function of ListEmitter of DiskVolumeRow is volumes(){ volumesEm }
-	replace Function of ListEmitter of DiskIoRow is unmatchedIo(){ unmatchedIoEm }
-	replace Function of BoolEmitter is hasUnmatchedIo(){ hasUnmatchedIoEm }
-	replace Function of TextEmitter is summary(){ summaryEm }
 }

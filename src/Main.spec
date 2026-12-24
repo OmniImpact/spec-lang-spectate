@@ -130,7 +130,7 @@ Class is Main{
 			shell:toggleTheme();
 			return true;
 		}
-		if { shell:selectedTab():current() == 2 } then {
+		if { shell:selectedTab:current() == 2 } then {
 			if { key == 98 || key == 66 } then { actCoord:toggleCoreBars(); return true; }
 			if { key == 116 || key == 84 } then { actCoord:toggleCpuTemp(); return true; }
 			if { key == 115 || key == 83 } then { actCoord:toggleSwap(); return true; }
@@ -145,7 +145,7 @@ Class is Main{
 		ProcessCoordinator is procCoord,
 		ActivityCoordinator is actCoord
 	){
-		local Int is tab: shell:selectedTab():current();
+		local Int is tab: shell:selectedTab:current();
 		if { tab == 0 || tab == 1 } then {
 			if { key == KeyCode:DELETE } then { procCoord:terminateSelected(); return true; }
 			if { key == KeyCode:ESC } then { procCoord:cancelPendingAction(); return true; }
@@ -336,12 +336,12 @@ Class is Main{
 
 		local SignalBag is appBag: ();
 		Defer:push(action: { appBag:clear(); });
-		appBag:track(slot: 'theme', emitter: shell:themePreset(), collector: shell:themePreset():collect(
+		appBag:track(slot: 'theme', emitter: shell:themePreset, collector: shell:themePreset:collect(
 			onEmit: local Function(ThemePreset is preset){
 				app:setTheme(theme: Theme:forPreset(preset: preset));
 			}
 		));
-		app:setTheme(theme: Theme:forPreset(preset: shell:themePreset():current()));
+		app:setTheme(theme: Theme:forPreset(preset: shell:themePreset:current()));
 		app:setRootView(view: AppView(shell: shell, proc: procCoord, disk: diskCoord, activity: actCoord, sysNet: sysNetCoord));
 		bindInputShortcuts(target: app, shell: shell, procCoord: procCoord, actCoord: actCoord);
 

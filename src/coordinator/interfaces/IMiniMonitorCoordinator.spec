@@ -1,7 +1,7 @@
 #! Package specLangSpectate:coordinator:interfaces
 #! Narrow capability contract for a single mini per-process monitor window.
 
-## Drives the compact Status (5 mini-charts) and Manage (metadata + actions) tabs and pin toggle.
+## Drives the compact Status (6 mini-charts) and Manage (metadata + actions) tabs and pin/opacity controls.
 Interface is IMiniMonitorCoordinator{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 
@@ -14,73 +14,73 @@ Interface is IMiniMonitorCoordinator{
 	Function of String is windowTitle();
 
 	## Emits the tab titles (`['Status', 'Manage']`).
-	Function of StringListEmitter is tabTitles();
+	StringListEmitter is tabTitles;
 
 	## Emits the active tab index (`0` = Status, `1` = Manage).
-	Function of IntEmitter is selectedTab();
+	IntEmitter is selectedTab;
 
 	## Emits whether the mini-monitor window is pinned borderless on top and locked.
-	Function of BoolEmitter is pinned();
+	BoolEmitter is pinned;
 
 	## Returns the SVG markup for the pin toggle button icon.
 	Function of String is pinIcon();
 
 	## Emits whether the opacity slider popover is open.
-	Function of BoolEmitter is opacityOpen();
+	BoolEmitter is opacityOpen;
 
 	## Emits the current window opacity percentage (`20.0..100.0`).
-	Function of FloatEmitter is opacityPct();
+	FloatEmitter is opacityPct;
 
 	## Returns the SVG markup for the shaded-lens opacity button icon.
 	Function of String is opacityIcon();
 
 	## Emits CPU% series for the Status tab.
-	Function of ListEmitter of ChartSeries is cpuSeries();
+	ListEmitter of ChartSeries is cpuSeries;
 
 	## Emits Memory MB series for the Status tab.
-	Function of ListEmitter of ChartSeries is memSeries();
+	ListEmitter of ChartSeries is memSeries;
 
 	## Emits the Memory chart Y ceiling in MB.
-	Function of FloatEmitter is memMaxMb();
+	FloatEmitter is memMaxMb;
 
 	## Emits GPU% series for the Status tab.
-	Function of ListEmitter of ChartSeries is gpuSeries();
+	ListEmitter of ChartSeries is gpuSeries;
 
 	## Emits Network MB/s series for the Status tab (empty when unavailable).
-	Function of ListEmitter of ChartSeries is netSeries();
+	ListEmitter of ChartSeries is netSeries;
 
 	## Emits I/O Read/Write MB/s series for the Status tab.
-	Function of ListEmitter of ChartSeries is ioSeries();
+	ListEmitter of ChartSeries is ioSeries;
 
 	## Emits the I/O chart Y ceiling in MB/s.
-	Function of FloatEmitter is ioMaxMb();
+	FloatEmitter is ioMaxMb;
 
 	## Emits CPU chart title including latest percentage.
-	Function of TextEmitter is cpuTitle();
+	TextEmitter is cpuTitle;
 
 	## Emits Memory chart title including latest MB.
-	Function of TextEmitter is memTitle();
+	TextEmitter is memTitle;
 
 	## Emits GPU chart title (`'GPU'` for per-PID, `'GPU (Total)'` when falling back to system).
-	Function of TextEmitter is gpuTitle();
+	TextEmitter is gpuTitle;
 
 	## Emits GPU availability flag.
-	Function of BoolEmitter is hasGpu();
+	BoolEmitter is hasGpu;
 
-	## Emits `true` when GPU utilization is unavailable (controls `'N/A'` overlay).
-	Function of BoolEmitter is noGpu();
+	## Emits `true` when GPU utilization is unavailable (controls system fallback).
+	BoolEmitter is noGpu;
 
 	## Emits I/O availability flag.
-	Function of BoolEmitter is hasIo();
+	BoolEmitter is hasIo;
 
 	## Emits formatted process metadata labels for the Manage tab.
-	Function of TextEmitter is pidLabel();
-	Function of TextEmitter is ppidLabel();
-	Function of TextEmitter is userGroupLabel();
-	Function of TextEmitter is threadsLabel();
-	Function of TextEmitter is handlesLabel();
-	Function of TextEmitter is priorityLabel();
-	Function of TextEmitter is exePathLabel();
+	TextEmitter is pidLabel;
+	TextEmitter is ppidLabel;
+	TextEmitter is userGroupLabel;
+	TextEmitter is threadsLabel;
+	TextEmitter is handlesLabel;
+	TextEmitter is priorityLabel;
+	TextEmitter is exePathLabel;
 
 	## Returns OS action capability flags and icon SVG markup for the Manage tab.
 	Function of Boolean is canPause();

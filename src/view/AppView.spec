@@ -50,7 +50,7 @@ Class of SuitView is AppView{
 		:disk: disk;
 		:activity: activity;
 		:sysNet: sysNet;
-		appDialogs:add(item: AboutDialog(open: shell:aboutOpen()));
+		appDialogs:add(item: AboutDialog(open: shell:aboutOpen));
 	}
 
 	## Builds and returns the root widget tree wrapped in a global [Tooltip] overlay.
@@ -58,8 +58,8 @@ Class of SuitView is AppView{
 	## @return: Root [Node] for the application window.
 	replace Function of Node is onCreate(){
 		local TabContainer is tabs: (
-			titlesEmitter: shell:tabTitles(),
-			selectedIndex: shell:selectedTab(),
+			titlesEmitter: shell:tabTitles,
+			selectedIndex: shell:selectedTab,
 			onTabChange: shell:onTabChange,
 			pages: Array([
 				ProcessTreeView:build(proc: proc),

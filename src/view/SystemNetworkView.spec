@@ -33,19 +33,19 @@ Class is SystemNetworkView{
 		local Node is leftCol: Column(
 			gapPt: 3.0,
 			children: Array([
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_HOST, valEmitter: sysNet:hostnameLabel()),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_OS, valEmitter: sysNet:osLabel()),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_KERNEL, valEmitter: sysNet:kernelLabel()),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_ARCH, valEmitter: sysNet:archLabel())
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_HOST, valEmitter: sysNet:hostnameLabel),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_OS, valEmitter: sysNet:osLabel),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_KERNEL, valEmitter: sysNet:kernelLabel),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_ARCH, valEmitter: sysNet:archLabel)
 			])
 		);
 		local Node is rightCol: Column(
 			gapPt: 3.0,
 			children: Array([
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_CPU, valEmitter: sysNet:cpuLabel()),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_GPU, valEmitter: sysNet:gpuLabel()),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_UPTIME, valEmitter: sysNet:uptimeLabel()),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_LOAD, valEmitter: sysNet:loadAvgLabel())
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_CPU, valEmitter: sysNet:cpuLabel),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_GPU, valEmitter: sysNet:gpuLabel),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_UPTIME, valEmitter: sysNet:uptimeLabel),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_LOAD, valEmitter: sysNet:loadAvgLabel)
 			])
 		);
 		return GroupBox(
@@ -64,7 +64,7 @@ Class is SystemNetworkView{
 			layers: Array([
 				GridLayer(rows: 3, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' MB/s') as IChartLayer,
 				LineLayer(
-					series: sysNet:networkSeries(),
+					series: sysNet:networkSeries,
 					useSeriesColor: true,
 					fillAlpha: 0,
 					unitSuffix: ' MB/s',
@@ -72,7 +72,7 @@ Class is SystemNetworkView{
 				) as IChartLayer
 			]),
 			minY: 0.0,
-			maxY: sysNet:networkMaxMb(),
+			maxY: sysNet:networkMaxMb,
 			plotPadLeftPt: 54.0,
 			plotPadRightPt: 8.0,
 			plotPadTopPt: 6.0,
@@ -84,7 +84,7 @@ Class is SystemNetworkView{
 			ChartLegendItem(label: MonitorLabels:TX, color: ChartColor:ALERT)
 		]));
 		return GroupBox(
-			title: sysNet:networkTitle(),
+			title: sysNet:networkTitle,
 			titleTrailing: netLegend as Node,
 			paddingPt: 6.0,
 			child: netChart as Node
@@ -118,7 +118,7 @@ Class is SystemNetworkView{
 	## @return: Declarative System & Network [Node] tree.
 	held Function of Node is build(ISystemNetworkCoordinator is sysNet){
 		local ListColumn of NetInterfaceRow is ifaceCol: (
-			items: sysNet:interfaces(),
+			items: sysNet:interfaces,
 			gapPt: 6.0,
 			itemBuilder: SystemNetworkView:buildIfaceCard
 		);
@@ -145,7 +145,7 @@ Class is SystemNetworkView{
 			) as Node
 		);
 		local Node is footer: Bar(
-			leftText: sysNet:footerSummary(),
+			leftText: sysNet:footerSummary,
 			drawTopBorder: true,
 			drawBottomBorder: false
 		);

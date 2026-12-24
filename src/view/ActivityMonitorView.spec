@@ -63,7 +63,7 @@ Class is ActivityMonitorView{
 
 	local held Function of Node is buildWindowPopover(IActivityCoordinator is activity){
 		local Node is popInput: TextInput(
-			text: activity:cpuWindowInput(),
+			text: activity:cpuWindowInput,
 			placeholder: '30',
 			minWidthPt: 48.0,
 			maxWidthPt: 60.0,
@@ -89,7 +89,7 @@ Class is ActivityMonitorView{
 			) as Node
 		);
 		local Node is popRow: Row(
-			visible: activity:cpuPopoverOpen(),
+			visible: activity:cpuPopoverOpen,
 			children: Array([Node(), popoverCard, Node()]),
 			flexFlags: Array([true, false, true])
 		);
@@ -107,14 +107,14 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 4, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: '%') as IChartLayer,
 				StackedLineLayer(
-					series: activity:cpuSeries(),
+					series: activity:cpuSeries,
 					colorRule: coreColorRule,
 					fillAlpha: 77,
 					overlapMode: LineOverlapMode:TINT_BLEND
 				) as IChartLayer
 			]),
 			minY: 0.0,
-			maxY: activity:maxStackedY(),
+			maxY: activity:maxStackedY,
 			plotPadLeftPt: 40.0,
 			plotPadRightPt: 8.0,
 			plotPadTopPt: 6.0,
@@ -125,7 +125,7 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 2, cols: 0, showBackground: true, showBorder: false, showYLabels: true, unitSuffix: '%') as IChartLayer,
 				BarLayer(
-					values: activity:cpuCoreBars(),
+					values: activity:cpuCoreBars,
 					colorRule: coreColorRule,
 					fillAlpha: 205,
 					gapPx: 3.0,
@@ -146,7 +146,7 @@ Class is ActivityMonitorView{
 			minHeightPt: 60.0,
 			heightPt: 78.0,
 			showOverlay: true,
-			visible: activity:showCoreBars()
+			visible: activity:showCoreBars
 		);
 		local ChartColorRule is tempColorRule: (
 			baseColor: ChartColor:MUTED,
@@ -158,10 +158,10 @@ Class is ActivityMonitorView{
 		local Chart is tempGaugeChart: (
 			layers: Array([
 				ArcGaugeLayer(
-					value: activity:cpuTempC(),
+					value: activity:cpuTempC,
 					colorRule: tempColorRule,
 					showLabel: false,
-					bottomLabel: activity:cpuFreqLabel(),
+					bottomLabel: activity:cpuFreqLabel,
 					strokeWidthPt: 8.0,
 					cornerRadiusPt: 2.0
 				) as IChartLayer
@@ -189,12 +189,12 @@ Class is ActivityMonitorView{
 					padYPt: 0.0,
 					tooltip: 'Click to toggle °C / °F',
 					onClick: activity:toggleTempUnit,
-					child: Label(text: activity:cpuTempLabel(), sizeMultiplier: 0.88, bold: true) as Node
+					child: Label(text: activity:cpuTempLabel, sizeMultiplier: 0.88, bold: true) as Node
 				) as Node
 			) as Node
 		);
 		local Node is tempGauge: ZStack(
-			visible: activity:showCpuTemp(),
+			visible: activity:showCpuTemp,
 			children: Array([tempGaugeChart as Node, tempUnitBtn])
 		);
 		local Node is detailsRow: Row(
@@ -202,14 +202,14 @@ Class is ActivityMonitorView{
 			crossAlign: Align:CENTER,
 			flexFlags: Array([true, true, false, true]),
 			children: Array([
-				Label(text: '', visible: activity:centerTempGauge()) as Node,
+				Label(text: '', visible: activity:centerTempGauge) as Node,
 				barChart as Node,
 				tempGauge,
-				Label(text: '', visible: activity:centerTempGauge()) as Node
+				Label(text: '', visible: activity:centerTempGauge) as Node
 			])
 		);
 		return GroupBox(
-			title: activity:cpuTitle(),
+			title: activity:cpuTitle,
 			paddingPt: 6.0,
 			child: Column(
 				gapPt: 4.0,
@@ -224,7 +224,7 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 2, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' GB') as IChartLayer,
 				StackedLineLayer(
-					series: activity:memorySeries(),
+					series: activity:memorySeries,
 					useSeriesColor: true,
 					fillAlpha: 77,
 					unitSuffix: ' GB',
@@ -232,7 +232,7 @@ Class is ActivityMonitorView{
 				) as IChartLayer
 			]),
 			minY: 0.0,
-			maxY: activity:memoryMaxGb(),
+			maxY: activity:memoryMaxGb,
 			plotPadLeftPt: 44.0,
 			plotPadRightPt: 8.0,
 			plotPadTopPt: 6.0,
@@ -242,7 +242,7 @@ Class is ActivityMonitorView{
 		local Chart is swapGaugeChart: (
 			layers: Array([
 				ArcGaugeLayer(
-					value: activity:swapUsedPct(),
+					value: activity:swapUsedPct,
 					colorRule: coreColorRule,
 					showLabel: false,
 					bottomLabel: MonitorLabels:SWAP,
@@ -269,15 +269,15 @@ Class is ActivityMonitorView{
 					gapPt: 1.5,
 					crossAlign: Align:CENTER,
 					children: Array([
-						Label(text: activity:swapUsedLabel(), sizeMultiplier: 0.72, bold: true) as Node,
+						Label(text: activity:swapUsedLabel, sizeMultiplier: 0.72, bold: true) as Node,
 						Line(orientation: 0, lengthPt: 38.0, thicknessPt: 1.0) as Node,
-						Label(text: activity:swapTotalLabel(), sizeMultiplier: 0.72, muted: true) as Node
+						Label(text: activity:swapTotalLabel, sizeMultiplier: 0.72, muted: true) as Node
 					])
 				) as Node
 			) as Node
 		);
 		local Node is swapGauge: ZStack(
-			visible: activity:showSwap(),
+			visible: activity:showSwap,
 			children: Array([swapGaugeChart as Node, swapFraction])
 		);
 		local Node is memRow: Row(
@@ -291,7 +291,7 @@ Class is ActivityMonitorView{
 			ChartLegendItem(label: MonitorLabels:BUFFERS, color: ChartColor:ALERT),
 			ChartLegendItem(label: MonitorLabels:CACHED, color: ChartColor:POSITIVE)
 		]));
-		return GroupBox(title: activity:memoryTitle(), titleTrailing: memLegend as Node, paddingPt: 6.0, child: memRow);
+		return GroupBox(title: activity:memoryTitle, titleTrailing: memLegend as Node, paddingPt: 6.0, child: memRow);
 	}
 
 	local held Function of Node is buildGpuRow(IActivityCoordinator is activity, ChartColorRule is coreColorRule){
@@ -299,7 +299,7 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 2, cols: 3, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: '%') as IChartLayer,
 				StackedLineLayer(
-					series: activity:gpuUsageSeries(),
+					series: activity:gpuUsageSeries,
 					colorRule: coreColorRule,
 					fillAlpha: 77
 				) as IChartLayer
@@ -316,14 +316,14 @@ Class is ActivityMonitorView{
 			layers: Array([
 				GridLayer(rows: 2, cols: 3, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' GB') as IChartLayer,
 				StackedLineLayer(
-					series: activity:gpuMemorySeries(),
+					series: activity:gpuMemorySeries,
 					colorRule: ChartColorRule(baseColor: ChartColor:MUTED),
 					fillAlpha: 77,
 					unitSuffix: ' GB'
 				) as IChartLayer
 			]),
 			minY: 0.0,
-			maxY: activity:gpuMemoryMaxGb(),
+			maxY: activity:gpuMemoryMaxGb,
 			plotPadLeftPt: 44.0,
 			plotPadRightPt: 6.0,
 			plotPadTopPt: 6.0,
@@ -334,8 +334,8 @@ Class is ActivityMonitorView{
 			gapPt: 6.0,
 			flexFlags: Array([true, true]),
 			children: Array([
-				GroupBox(title: activity:gpuUsageTitle(), paddingPt: 6.0, child: gpuUsageChart as Node),
-				GroupBox(title: activity:gpuMemoryTitle(), paddingPt: 6.0, child: gpuMemChart as Node)
+				GroupBox(title: activity:gpuUsageTitle, paddingPt: 6.0, child: gpuUsageChart as Node),
+				GroupBox(title: activity:gpuMemoryTitle, paddingPt: 6.0, child: gpuMemChart as Node)
 			])
 		);
 	}
@@ -380,10 +380,10 @@ Class is ActivityMonitorView{
 			compact: true,
 			tooltip: 'Set chart history window (seconds)',
 			onClick: activity:toggleWindowPopover,
-			child: Label(text: activity:cpuWindowLabel()) as Node
+			child: Label(text: activity:cpuWindowLabel) as Node
 		);
 		local Node is footer: Bar(
-			leftText: activity:cpuSummary(),
+			leftText: activity:cpuSummary,
 			centerWidgets: Array([winBtn]),
 			rightWidgets: Array([
 				ActivityMonitorView:buildCoreBarButton(activity: activity),
