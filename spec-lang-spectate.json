@@ -1,6 +1,7 @@
 {
   "name": "Spectate System Monitor",
   "version": "0.1.0",
+  "specLangCommit": "6c41bc111c0db57168e638f7204b172d826aecbf",
   "source": "src/Main.spec",
   "output": "bin/spectate",
   "icon": "resources/icons/app-icon.svg",
