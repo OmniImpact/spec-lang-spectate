@@ -12,7 +12,12 @@ Class is ProcessTreeBuilder{
 	];
 
 	## Builds root [TreeNode]s displaying each process's name, user, group, and PID.
+	##
 	## Nodes whose ID maps to `true` in [collapsedIds] start collapsed.
+	##
+	## @param procs: Flat list of running processes.
+	## @param collapsedIds: Set of PID keys that the user has collapsed.
+	## @return: Root [TreeNode]s with nested parent/child links populated.
 	held Function of Array of TreeNode is build(
 		Array of ProcessInfo is procs,
 		Map[String, Boolean] is collapsedIds: Map()

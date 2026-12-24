@@ -24,6 +24,8 @@ Class of ICoreCpuProvider is SystemCoreCpuReader{
 	}
 
 	## Samples per-core `(total, idle)` tick counters (returns empty arrays on non-Linux).
+	##
+	## @return: Per-core cumulative tick snapshot with monotonic timestamp.
 	replace Function of CoreCpuSnapshot is sample(){
 		local Int is nowMs: Time:monotonicMs();
 		local Array of Int is totals: Array();
@@ -40,9 +42,11 @@ Class of ICoreCpuProvider is SystemCoreCpuReader{
 				if { b3 >= 48 && b3 <= 57 } then {
 					local Array of String is f: splitNonEmpty(line: line);
 					if { f:length() >= 5 } then {
+						# Cap at column 8 (steal): Linux already includes guest/guest_nice (9..10) in user/nice.
+						local Int is colLimit: if { f:length() < 9 } then { f:length() } else { 9 };
 						local Int is total: 0;
 						local Int is k: 1;
-						while { k < f:length() } {
+						while { k < colLimit } {
 							total: total + FormatUtil:parseUInt(s: f:get(index: k, default: '0'));
 							k++;
 						}

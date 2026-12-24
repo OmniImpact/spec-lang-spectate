@@ -1,7 +1,7 @@
 #! Package specLangSpectate:coordinator:interfaces
 #! Outbound port for sampling system memory counters.
 
-## Abstraction over OS memory counters for [ActivityCoordinator].
+## Narrow port returning host RAM usage counters.
 Interface is IMemoryProvider{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 
@@ -10,5 +10,7 @@ Interface is IMemoryProvider{
 	];
 
 	## Returns the latest system memory counters snapshot.
+	##
+	## @return: Latest [MemoryStats] sample (used, buffers, cached, total).
 	Function of MemoryStats is sample();
 }

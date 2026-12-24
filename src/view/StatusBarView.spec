@@ -10,20 +10,18 @@ Class is StatusBarView{
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Node, Row, ZStack]],
 		['specLangSpectate', 'coordinator', 'interfaces', IShellCoordinator],
-		['specLangSpectate', 'util', MonitorIcons],
 		['specLangSpectate', 'view', IconButton]
 	];
 
 	## Builds the pure declarative bottom [Bar] bound to [shell].
+	##
+	## @param shell: Shell coordination contract supplying refresh-rate, theme, and About emitters.
+	## @return: Declarative application status [Bar] node.
 	held Function of Node is build(IShellCoordinator is shell){
-		local String is sunSvg: MonitorIcons:load(path: MonitorIcons:SUN);
-		local String is moonSvg: MonitorIcons:load(path: MonitorIcons:MOON);
-		local String is aboutSvg: MonitorIcons:load(path: MonitorIcons:ABOUT);
-		local String is refreshSvg: MonitorIcons:load(path: MonitorIcons:REFRESH_CLOCK);
 		local Node is themeIcon: ZStack(
 			children: Array([
-				ImageSvg(svg: sunSvg, widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isLightTheme()) as Node,
-				ImageSvg(svg: moonSvg, widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isDarkTheme()) as Node
+				ImageSvg(svg: shell:sunIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isLightTheme()) as Node,
+				ImageSvg(svg: shell:moonIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isDarkTheme()) as Node
 			])
 		);
 		local Node is themeBtn: Clickable(
@@ -40,14 +38,14 @@ Class is StatusBarView{
 			) as Node
 		);
 		local Node is aboutBtn: IconButton:make(
-			svg: aboutSvg,
+			svg: shell:aboutIcon(),
 			label: 'About',
 			tooltip: 'About Spectate System Monitor',
 			onClick: shell:openAbout
 		);
 		return Bar(
 			leftWidgets: Array([
-				ImageSvg(svg: refreshSvg, widthPt: 11.0, heightPt: 11.0, useTint: true) as Node,
+				ImageSvg(svg: shell:refreshIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true) as Node,
 				SelectDropdown(
 					optionsEmitter: shell:refreshRateOptions(),
 					selectedIndex: shell:refreshRateIndex(),

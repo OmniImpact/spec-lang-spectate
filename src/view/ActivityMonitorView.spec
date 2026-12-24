@@ -13,8 +13,7 @@ Class is ActivityMonitorView{
 		['base', 'stitch', [Bar, Chart, Clickable, GroupBox, ImageSvg, Label, Panel, TextInput]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
-		['specLangSpectate', 'coordinator', 'interfaces', IActivityCoordinator],
-		['specLangSpectate', 'util', MonitorIcons]
+		['specLangSpectate', 'coordinator', 'interfaces', IActivityCoordinator]
 	];
 
 	local held Function of Node is buildCoreBarButton(IActivityCoordinator is activity){
@@ -23,7 +22,7 @@ Class is ActivityMonitorView{
 			tooltip: 'Toggle per-core bar chart',
 			onClick: activity:toggleCoreBars,
 			child: ImageSvg(
-				svg: MonitorIcons:load(path: MonitorIcons:CORE_BARS),
+				svg: activity:coreBarsIcon(),
 				widthPt: 13.0,
 				heightPt: 13.0,
 				useTint: true
@@ -37,7 +36,7 @@ Class is ActivityMonitorView{
 			tooltip: 'Toggle CPU temperature gauge',
 			onClick: activity:toggleCpuTemp,
 			child: ImageSvg(
-				svg: MonitorIcons:load(path: MonitorIcons:FLAME),
+				svg: activity:flameIcon(),
 				widthPt: 13.0,
 				heightPt: 13.0,
 				useTint: true
@@ -278,6 +277,9 @@ Class is ActivityMonitorView{
 	}
 
 	## Returns the pure declarative Activity Monitor tab page bound to [activity].
+	##
+	## @param activity: Activity Monitor coordination contract supplying chart series and toggles.
+	## @return: Declarative Activity Monitor [Node] tree.
 	held Function of Node is build(IActivityCoordinator is activity){
 		local ChartColorRule is coreColorRule: (
 			baseColor: ChartColor:MUTED,

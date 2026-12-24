@@ -11,17 +11,17 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		['base', 'struct', Array],
 		['base', 'sys', [GpuStats, HardwareInfo, MemoryStats]],
 		['specLangSpectate', 'coordinator', 'interfaces', [
-			IActivityCoordinator, ICoreCpuProvider, ICpuTempProvider, IGpuProvider, IMemoryProvider, ISettingsStore
+			IActivityCoordinator, IActivitySettingsStore, ICoreCpuProvider, ICpuTempProvider, IGpuProvider, IMemoryProvider
 		]],
 		['specLangSpectate', 'model', CoreCpuSnapshot],
-		['specLangSpectate', 'util', FormatUtil]
+		['specLangSpectate', 'util', [FormatUtil, MonitorIcons]]
 	];
 
 	local ICoreCpuProvider is coreCpuProvider;
 	local IMemoryProvider is memoryProvider;
 	local IGpuProvider is gpuProvider;
 	local ICpuTempProvider is cpuTempProvider;
-	local ISettingsStore is settingsStore;
+	local IActivitySettingsStore is settingsStore;
 	local Int is windowSec: 30;
 	local Int is refreshMs: 1000;
 	local TextEmitter is windowLabelEm: (initial: '30s');
@@ -60,13 +60,21 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local Boolean is gpuPresent: false;
 	local Boolean is gpuHasVram: false;
 
-	## Initializes [ActivityCoordinator] with telemetry providers and optional [refreshMs].
+	## Initializes [ActivityCoordinator] with telemetry providers, [settingsStore], [hardwareInfo], and [refreshMs].
+	##
+	## @param coreCpuProvider: Per-core CPU tick reader.
+	## @param memoryProvider: System memory stats reader.
+	## @param gpuProvider: GPU utilization and VRAM stats reader.
+	## @param cpuTempProvider: CPU package temperature reader.
+	## @param settingsStore: Activity settings persistence port.
+	## @param hardwareInfo: Static host CPU/GPU/OS metadata.
+	## @param refreshMs: Active polling interval in milliseconds.
 	replace Function is init(
 		ICoreCpuProvider is coreCpuProvider,
 		IMemoryProvider is memoryProvider,
 		IGpuProvider is gpuProvider,
 		ICpuTempProvider is cpuTempProvider,
-		ISettingsStore is settingsStore,
+		IActivitySettingsStore is settingsStore,
 		HardwareInfo is hardwareInfo: (),
 		Int is refreshMs: 1000
 	){
@@ -100,6 +108,8 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	## Updates the active refresh interval used to size the sample history window.
+	##
+	## @param ms: New refresh interval in milliseconds (ignored when `<= 0`).
 	Function is setRefreshMs(Int is ms){
 		if { ms <= 0 } then { return; }
 		refreshMs: ms;
@@ -204,6 +214,8 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	## Updates per-core rolling histories and emits fresh immutable chart snapshots from [snap].
+	##
+	## @param snap: Latest per-core cumulative CPU tick snapshot.
 	Function is applySnapshot(CoreCpuSnapshot is snap){
 		local Int is n: snap:coreTotals:length();
 		if { n == 0 } then { return; }
@@ -247,6 +259,8 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	## Updates stacked memory rolling histories in GB from [snap].
+	##
+	## @param snap: Latest host RAM usage counters.
 	Function is applyMemorySnapshot(MemoryStats is snap){
 		if { snap:totalKb <= 0 } then { return; }
 		local Float is totGb: (snap:totalKb as Float) / 1048576.0;
@@ -274,6 +288,8 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	## Updates GPU utilization and VRAM rolling histories from [snap].
+	##
+	## @param snap: Latest host GPU counters (`present == false` clears GPU charts).
 	Function is applyGpuSnapshot(GpuStats is snap){
 		if { !snap:present } then {
 			gpuPresent: false;
@@ -328,6 +344,8 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	## Updates the CPU package temperature gauge from [tempC] (°C, or `< 0` when unavailable).
+	##
+	## @param tempC: Package temperature in degrees Celsius (`< 0.0` indicates unavailable).
 	Function is applyCpuTempSnapshot(Float is tempC){
 		lastTempC: tempC;
 		local Float is gaugeC: if({ tempC < 0.0 }, { 0.0 }, { tempC });
@@ -356,6 +374,8 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	replace Function of TextEmitter is gpuUsageTitle(){ gpuUsageTitleEm }
 	replace Function of TextEmitter is gpuMemoryTitle(){ gpuMemTitleEm }
 	replace Function of FloatEmitter is gpuMemoryMaxGb(){ gpuMemMaxGbEm }
+	replace Function of String is coreBarsIcon(){ MonitorIcons:load(path: MonitorIcons:CORE_BARS) }
+	replace Function of String is flameIcon(){ MonitorIcons:load(path: MonitorIcons:FLAME) }
 
 	replace Function is toggleWindowPopover(){
 		local Boolean is next: !popoverOpenEm:current();

@@ -8,8 +8,8 @@ Class of IShellCoordinator is ShellCoordinator{
 	merge [[String]] is using: [
 		['base', 'fabric', ThemePreset],
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, StringListEmitter, TextEmitter]],
-		['specLangSpectate', 'coordinator', 'interfaces', [ISettingsStore, IShellCoordinator]],
-		['specLangSpectate', 'util', [MonitorTab, RefreshRate]]
+		['specLangSpectate', 'coordinator', 'interfaces', [IShellCoordinator, IShellSettingsStore]],
+		['specLangSpectate', 'util', [MonitorIcons, MonitorTab, RefreshRate]]
 	];
 
 	local [String] is titles: [
@@ -26,7 +26,7 @@ Class of IShellCoordinator is ShellCoordinator{
 		RefreshRate:SLOW_5S,
 		RefreshRate:SLOW_10S
 	];
-	local ISettingsStore is store;
+	local IShellSettingsStore is store;
 	local Function(Int) is onRefreshMsChanged: local Function(Int is _ms){};
 	local StringListEmitter is tabTitlesEm: (initial: titles);
 	local IntEmitter is selectedTabEm: (initial: 0);
@@ -65,8 +65,11 @@ Class of IShellCoordinator is ShellCoordinator{
 	}
 
 	## Initializes [ShellCoordinator] with [store] and optional [onRefreshMsChanged] callback.
+	##
+	## @param store: Shell settings persistence port.
+	## @param onRefreshMsChanged: Optional callback invoked when the user changes the refresh interval.
 	replace Function is init(
-		ISettingsStore is store,
+		IShellSettingsStore is store,
 		Function(Int) is onRefreshMsChanged: local Function(Int is _ms){}
 	){
 		:store: store;
@@ -102,6 +105,10 @@ Class of IShellCoordinator is ShellCoordinator{
 	replace Function of BoolEmitter is isDarkTheme(){ isDarkThemeEm }
 	replace Function of BoolEmitter is isLightTheme(){ isLightThemeEm }
 	replace Function of BoolEmitter is aboutOpen(){ aboutOpenEm }
+	replace Function of String is sunIcon(){ MonitorIcons:load(path: MonitorIcons:SUN) }
+	replace Function of String is moonIcon(){ MonitorIcons:load(path: MonitorIcons:MOON) }
+	replace Function of String is aboutIcon(){ MonitorIcons:load(path: MonitorIcons:ABOUT) }
+	replace Function of String is refreshIcon(){ MonitorIcons:load(path: MonitorIcons:REFRESH_CLOCK) }
 
 	replace Function is onTabChange(Int is idx){
 		if { idx < 0 || idx >= titles:length() } then { return; }

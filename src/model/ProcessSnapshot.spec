@@ -10,8 +10,12 @@ Class is ProcessSnapshot{
 		['base', 'sys', ProcessInfo]
 	];
 
+	## Snapshot of currently running OS processes.
 	Array of ProcessInfo is procs: Array();
+	## Cumulative CPU time in microseconds parallel to [procs].
 	Array of Int is cpuUs: Array();
+	## Resident set size in KiB parallel to [procs].
 	Array of Int is memKb: Array();
+	## Monotonic sample timestamp in milliseconds.
 	Int is sampledAtMs: 0;
 }

@@ -11,15 +11,26 @@ Class of IDiskProvider is SystemDiskProvider{
 		['specLangSpectate', 'coordinator', 'interfaces', IDiskProvider]
 	];
 
+	local Disk is disk: ();
+
+	## Returns `true` when block-device I/O counters are available on this OS.
+	##
+	## @return: `true` if disk I/O counters are supported.
 	replace Function of Boolean is supportsIo(){
-		Disk():supportsIo()
+		return disk:supportsIo();
 	}
 
+	## Returns mounted filesystem partitions with capacity and usage metrics.
+	##
+	## @return: List of mounted [DiskPartition] snapshots.
 	replace Function of Array of DiskPartition is listPartitions(){
-		Disk():listPartitions()
+		return disk:listPartitions();
 	}
 
+	## Returns cumulative block-device I/O counters.
+	##
+	## @return: List of [DiskIoStats] snapshots.
 	replace Function of Array of DiskIoStats is listDiskIo(){
-		Disk():listDiskIo()
+		return disk:listDiskIo();
 	}
 }

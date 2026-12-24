@@ -59,6 +59,9 @@ Class is Main{
 		if { gotTemp } then { actCoord:applyCpuTempSnapshot(tempC: latestTemp); }
 	}
 
+	## Initializes the application composition root, binds coordinators to [AppView], and runs the UI loop.
+	##
+	## @param args: Command-line arguments map passed by the Spec runtime.
 	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
 		local String is appIconSvg: MonitorIcons:load(path: MonitorIcons:APP_ICON);
@@ -73,13 +76,15 @@ Class is Main{
 		local >>Float<< is tempSnapQ: ();
 
 		local AppConfigStore is store: ();
+		local Int is initialRateMs: store:loadRefreshRateMs();
 		local ActivityCoordinator is actCoord: (
 			coreCpuProvider: SystemCoreCpuReader(),
 			memoryProvider: SystemMemoryProvider(),
 			gpuProvider: SystemGpuProvider(),
 			cpuTempProvider: SystemCpuTempProvider(),
 			settingsStore: store,
-			hardwareInfo: SystemStats():hardwareInfo()
+			hardwareInfo: SystemStats():hardwareInfo(),
+			refreshMs: initialRateMs
 		);
 		local ShellCoordinator is shell: (
 			store: store,
@@ -88,12 +93,12 @@ Class is Main{
 				actCoord:setRefreshMs(ms: nextMs);
 			}
 		);
-		actCoord:setRefreshMs(ms: shell:refreshRateMs());
 		local ProcessCoordinator is procCoord: (processProvider: SystemProcessProvider());
 		local DiskCoordinator is diskCoord: (diskProvider: SystemDiskProvider());
 		currentRateMs:set(value: shell:refreshRateMs());
 
 		local SignalBag is appBag: ();
+		Defer:push(action: { appBag:clear(); });
 		appBag:track(slot: 'theme', emitter: shell:themePreset(), collector: shell:themePreset():collect(
 			onEmit: local Function(ThemePreset is preset){
 				app:setTheme(theme: Theme:forPreset(preset: preset));
@@ -150,6 +155,5 @@ Class is Main{
 			};
 			app:run();
 		});
-		appBag:clear();
 	}
 }

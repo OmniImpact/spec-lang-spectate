@@ -10,11 +10,16 @@ Class is ProcessMatcher{
 		['base', 'sys', ProcessInfo]
 	];
 
-	## Computes the Levenshtein edit distance between lowercase byte strings [a] and the first [bLen] bytes of [b].
+	## Computes the Levenshtein edit distance between byte strings [a] and the first [bLen] bytes of [b].
+	##
+	## @param a: First byte string (typically lowercased query).
+	## @param b: Second byte string (typically lowercased candidate).
+	## @param bLen: Optional prefix length cap for [b] (`-1` compares the full string).
+	## @return: Minimum single-byte edit distance.
 	held Function of Int is distance(String is a, String is b, Int is bLen: -1){
 		local Int is n: a:byteLength();
 		local Int is rawM: b:byteLength();
-		local Int is m: if({ bLen >= 0 && bLen < rawM }, { bLen }, { rawM });
+		local Int is m: if { bLen >= 0 && bLen < rawM } then { bLen } else { rawM };
 		if { n == 0 } then { return m; }
 		if { m == 0 } then { return n; }
 		local Array of Int is prev: Array();
@@ -32,7 +37,7 @@ Class is ProcessMatcher{
 			j: 1;
 			while { j <= m } {
 				local Int is cb: b:byteAt(index: j - 1, default: 0);
-				local Int is cost: if({ ca == cb }, { 0 }, { 1 });
+				local Int is cost: if { ca == cb } then { 0 } else { 1 };
 				local Int is del: prev:get(index: j, default: 0) + 1;
 				local Int is ins: curr:get(index: j - 1, default: 0) + 1;
 				local Int is sub: prev:get(index: j - 1, default: 0) + cost;
@@ -58,6 +63,10 @@ Class is ProcessMatcher{
 	}
 
 	## Returns `true` when [proc] matches [query] via case-insensitive substring or fuzzy Levenshtein distance.
+	##
+	## @param proc: Process metadata entry to evaluate.
+	## @param query: User-entered filter query (empty matches all processes).
+	## @return: `true` if [proc] should remain visible.
 	held Function of Boolean is matches(ProcessInfo is proc, String is query){
 		local String is q: query:trim():toLower();
 		if { q:length() == 0 } then { return true; }

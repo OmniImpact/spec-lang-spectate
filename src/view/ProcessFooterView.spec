@@ -9,13 +9,14 @@ Class is ProcessFooterView{
 		['base', 'stitch', [Bar, Label, SelectDropdown, TextInput]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', Node],
-		['base', 'sys', ProcessAction],
 		['specLangSpectate', 'coordinator', 'interfaces', IProcessCoordinator],
-		['specLangSpectate', 'util', [MonitorIcons, ProcessActionMeta]],
 		['specLangSpectate', 'view', IconButton]
 	];
 
-	## Returns the statistics + User/System filter + fuzzy search [Bar].
+	## Returns the statistics, User/System filter dropdown, and fuzzy search [Bar].
+	##
+	## @param proc: Process coordination contract supplying reactive filter and summary emitters.
+	## @return: Declarative summary [Bar] node.
 	held Function of Node is summaryBar(IProcessCoordinator is proc){
 		return Bar(
 			leftWidgets: Array([
@@ -46,23 +47,55 @@ Class is ProcessFooterView{
 	}
 
 	## Returns the centered OS-aware process management action [Bar].
+	##
+	## @param proc: Process coordination contract supplying OS action visibility, icons, and intents.
+	## @return: Declarative action [Bar] node.
 	held Function of Node is actionBar(IProcessCoordinator is proc){
-		local Array of Node is btns: Array();
-		local [ProcessAction] is actions: proc:supportedActions();
-		times actions:length() { (Int is i)
-			local ProcessAction is act: actions:get(index: i, default: ProcessAction:KILL);
-			local String is lbl: ProcessActionMeta:label(action: act);
-			btns:add(item: IconButton:make(
-				svg: MonitorIcons:forProcessAction(action: act),
-				label: lbl,
-				tooltip: lbl,
-				onClick: local Function(){
-					proc:onProcessAction(action: act);
-				}
-			));
-		}
 		return Bar(
-			centerWidgets: btns,
+			centerWidgets: Array([
+				IconButton:make(
+					svg: proc:pauseIcon(),
+					label: 'Pause',
+					tooltip: 'Pause',
+					visible: proc:canPause(),
+					onClick: proc:pauseSelected
+				),
+				IconButton:make(
+					svg: proc:resumeIcon(),
+					label: 'Resume',
+					tooltip: 'Resume',
+					visible: proc:canResume(),
+					onClick: proc:resumeSelected
+				),
+				IconButton:make(
+					svg: proc:interruptIcon(),
+					label: 'Interrupt',
+					tooltip: 'Interrupt',
+					visible: proc:canInterrupt(),
+					onClick: proc:interruptSelected
+				),
+				IconButton:make(
+					svg: proc:reloadIcon(),
+					label: 'Reload',
+					tooltip: 'Reload',
+					visible: proc:canReload(),
+					onClick: proc:reloadSelected
+				),
+				IconButton:make(
+					svg: proc:terminateIcon(),
+					label: 'Terminate',
+					tooltip: 'Terminate',
+					visible: proc:canTerminate(),
+					onClick: proc:terminateSelected
+				),
+				IconButton:make(
+					svg: proc:killIcon(),
+					label: 'Kill',
+					tooltip: 'Kill',
+					visible: proc:canKill(),
+					onClick: proc:killSelected
+				)
+			]),
 			drawTopBorder: true,
 			drawBottomBorder: false
 		);

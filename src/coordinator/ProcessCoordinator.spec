@@ -12,7 +12,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		['base', 'wardrobe', [TableRow, ToastKind, TreeNode]],
 		['specLangSpectate', 'coordinator', 'interfaces', [IProcessCoordinator, IProcessProvider]],
 		['specLangSpectate', 'model', ProcessSnapshot],
-		['specLangSpectate', 'util', [CpuLoadLevel, FormatUtil, ProcessActionMeta, ProcessFilter, ProcessMatcher, ProcessTreeBuilder]]
+		['specLangSpectate', 'util', [CpuLoadLevel, FormatUtil, MonitorIcons, ProcessActionMeta, ProcessFilter, ProcessMatcher, ProcessTreeBuilder]]
 	];
 
 	local [ProcessFilter] is filters: [
@@ -49,7 +49,9 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	local Int is pendingPid: -1;
 	local [ProcessAction] is cachedSupportedActions: [];
 
-	## Initializes [ProcessCoordinator] with [processProvider].
+	## Initializes [ProcessCoordinator] with [processProvider] and populates initial process views.
+	##
+	## @param processProvider: Outbound process enumeration and signaling port.
 	replace Function is init(IProcessProvider is processProvider){
 		:processProvider: processProvider;
 		selfPid: processProvider:selfPid();
@@ -67,6 +69,9 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	}
 
 	## Samples all running processes and their CPU/memory metrics via [provider].
+	##
+	## @param provider: Outbound process telemetry port.
+	## @return: Thread-safe [ProcessSnapshot] with monotonic timestamp.
 	held Function of ProcessSnapshot is sampleSnapshot(IProcessProvider is provider){
 		local Int is nowMs: Time:monotonicMs();
 		local Array of ProcessInfo is procs: provider:listProcesses();
@@ -96,6 +101,8 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	}
 
 	## Updates the Process Tree, Process Grid, and summary emitters from [snap].
+	##
+	## @param snap: Latest running process snapshot and per-PID counters.
 	Function is applySnapshot(ProcessSnapshot is snap){
 		if { collapsedIds:length() > 0 } then {
 			local Map[String, Boolean] is alive: Map();
@@ -210,6 +217,18 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	replace Function of IntEmitter is processFilterIndex(){ processFilterIndexEm }
 	replace Function of TextEmitter is searchQuery(){ searchQueryEm }
 	replace Function of [ProcessAction] is supportedActions(){ cachedSupportedActions }
+	replace Function of Boolean is canPause(){ processProvider:supportsAction(action: ProcessAction:PAUSE) }
+	replace Function of Boolean is canResume(){ processProvider:supportsAction(action: ProcessAction:RESUME) }
+	replace Function of Boolean is canInterrupt(){ processProvider:supportsAction(action: ProcessAction:INTERRUPT) }
+	replace Function of Boolean is canReload(){ processProvider:supportsAction(action: ProcessAction:HANGUP) }
+	replace Function of Boolean is canTerminate(){ processProvider:supportsAction(action: ProcessAction:TERMINATE) }
+	replace Function of Boolean is canKill(){ processProvider:supportsAction(action: ProcessAction:KILL) }
+	replace Function of String is pauseIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:PAUSE) }
+	replace Function of String is resumeIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:RESUME) }
+	replace Function of String is interruptIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:INTERRUPT) }
+	replace Function of String is reloadIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:HANGUP) }
+	replace Function of String is terminateIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:TERMINATE) }
+	replace Function of String is killIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:KILL) }
 	replace Function of BoolEmitter is confirmVisible(){ confirmVisibleEm }
 	replace Function of TextEmitter is confirmTitle(){ confirmTitleEm }
 	replace Function of TextEmitter is confirmMessage(){ confirmMessageEm }
@@ -266,6 +285,13 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		}
 		confirmVisibleEm:emit(value: true);
 	}
+
+	replace Function is pauseSelected(){ onProcessAction(action: ProcessAction:PAUSE); }
+	replace Function is resumeSelected(){ onProcessAction(action: ProcessAction:RESUME); }
+	replace Function is interruptSelected(){ onProcessAction(action: ProcessAction:INTERRUPT); }
+	replace Function is reloadSelected(){ onProcessAction(action: ProcessAction:HANGUP); }
+	replace Function is terminateSelected(){ onProcessAction(action: ProcessAction:TERMINATE); }
+	replace Function is killSelected(){ onProcessAction(action: ProcessAction:KILL); }
 
 	replace Function is confirmPendingAction(){
 		local Int is pid: pendingPid;

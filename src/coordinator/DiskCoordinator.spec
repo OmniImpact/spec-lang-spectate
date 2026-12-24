@@ -23,7 +23,9 @@ Class of IDiskCoordinator is DiskCoordinator{
 	local Int is prevDiskSampleMs: 0;
 	local Boolean is hasDiskIo: false;
 
-	## Initializes [DiskCoordinator] with [diskProvider].
+	## Initializes [DiskCoordinator] with [diskProvider] and samples initial disk metrics.
+	##
+	## @param diskProvider: Outbound storage and I/O telemetry port.
 	replace Function is init(IDiskProvider is diskProvider){
 		:diskProvider: diskProvider;
 		hasDiskIo: diskProvider:supportsIo();
@@ -31,6 +33,9 @@ Class of IDiskCoordinator is DiskCoordinator{
 	}
 
 	## Samples mounted partitions and block-device I/O counters via [provider].
+	##
+	## @param provider: Outbound storage telemetry port.
+	## @return: Thread-safe [DiskSnapshot] with monotonic timestamp.
 	held Function of DiskSnapshot is sampleSnapshot(IDiskProvider is provider){
 		local Int is nowMs: Time:monotonicMs();
 		local Array of DiskPartition is parts: provider:listPartitions();
@@ -105,6 +110,8 @@ Class of IDiskCoordinator is DiskCoordinator{
 	}
 
 	## Updates volume cards (grouping matching I/O with each partition) and summary footer.
+	##
+	## @param snap: Latest disk partition and block-device I/O snapshot.
 	Function is applySnapshot(DiskSnapshot is snap){
 		local Int is elapsedMs: if({ prevDiskSampleMs > 0 && snap:sampledAtMs > prevDiskSampleMs }, { snap:sampledAtMs - prevDiskSampleMs }, { 0 });
 		local Map[String, DiskIoStats] is nextIoByDev: Map();

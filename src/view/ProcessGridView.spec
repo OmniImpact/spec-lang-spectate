@@ -14,6 +14,9 @@ Class is ProcessGridView{
 	];
 
 	## Returns the Process Grid tab page bound declaratively to [proc].
+	##
+	## @param proc: Process coordination contract supplying grid rows, selection, and footer actions.
+	## @return: Declarative Process Grid [Node] tree.
 	held Function of Node is build(IProcessCoordinator is proc){
 		local Node is table: TableView(
 			columns: Array(['PID', 'Name', 'User', 'Group', 'PPID', 'CPU', 'Memory']),

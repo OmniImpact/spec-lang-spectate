@@ -71,6 +71,9 @@ Class is DiskStatusView{
 	}
 
 	## Returns the pure declarative Disk Status tab page bound to [disk].
+	##
+	## @param disk: Disk Status coordination contract supplying volume and unmatched I/O emitters.
+	## @return: Declarative Disk Status [Node] tree.
 	held Function of Node is build(IDiskCoordinator is disk){
 		local ListColumn of DiskVolumeRow is volCol: (
 			items: disk:volumes(),

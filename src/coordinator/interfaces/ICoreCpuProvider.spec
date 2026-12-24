@@ -10,5 +10,7 @@ Interface is ICoreCpuProvider{
 	];
 
 	## Returns cumulative per-core `(total, idle)` tick counters.
+	##
+	## @return: Snapshot of per-core total and idle ticks with timestamp.
 	Function of CoreCpuSnapshot is sample();
 }

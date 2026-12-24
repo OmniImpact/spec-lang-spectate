@@ -14,6 +14,9 @@ Class is ProcessConfirmOverlay{
 	];
 
 	## Returns a bottom-aligned [Toast] overlay bound reactively to [proc].
+	##
+	## @param proc: Process coordination contract supplying toast emitters and confirm/cancel intents.
+	## @return: Overlay [Node] bound to `proc:confirmVisible()`.
 	held Function of Node is build(IProcessCoordinator is proc){
 		local Button is confirmBtn: (
 			label: proc:confirmActionLabel(),

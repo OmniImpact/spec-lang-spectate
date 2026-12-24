@@ -14,6 +14,9 @@ Class is ProcessTreeView{
 	];
 
 	## Returns the Process Tree tab page bound declaratively to [proc].
+	##
+	## @param proc: Process coordination contract supplying tree roots, toggle/select, and footer actions.
+	## @return: Declarative Process Tree [Node] tree.
 	held Function of Node is build(IProcessCoordinator is proc){
 		local Node is tree: TreeView(
 			rootsEmitter: proc:processTreeRoots(),

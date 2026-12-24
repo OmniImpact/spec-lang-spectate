@@ -442,14 +442,46 @@ Class of SpecUnitTest is MainTest{
 		proc:onProcessFilterChange(idx: 99);
 		Assert:areEqualInt(1, proc:processFilterIndex():current());
 	}
+
+	## Verifies direct [IProcessCoordinator] action capabilities, intents, and [FormatUtil] edge cases.
+	Function is testProcessActionIntentsAndFormatEdgeCases(){
+		local FakeProcessProvider is prov: (
+			procs: Array([
+				ProcessInfo(pid: 42, ppid: 1, name: 'worker', user: 'alice', group: 'alice')
+			]),
+			myPid: 999,
+			userName: 'alice',
+			supportedMask: ProcessAction:PAUSE:value() | ProcessAction:KILL:value()
+		);
+		local ProcessCoordinator is proc: (processProvider: prov);
+		Assert:isTrue(proc:canPause());
+		Assert:isTrue(proc:canKill());
+		Assert:isFalse(proc:canReload());
+		Assert:isFalse(proc:canTerminate());
+
+		proc:onGridKeySelect(key: '42');
+		proc:pauseSelected();
+		Assert:isTrue(proc:confirmVisible():current());
+		Assert:areEqualString('Pause', proc:confirmActionLabel():current());
+		proc:confirmPendingAction();
+		Assert:areEqualInt(42, prov:lastActionPid);
+		Assert:isTrue(prov:lastAction == ProcessAction:PAUSE);
+
+		Assert:areEqualString('0.0', FormatUtil:formatTenths(tenths: -5));
+		Assert:areEqualString('512 KB', FormatUtil:formatMemoryKb(kb: 512));
+		Assert:areEqualInt(-1, FormatUtil:parsePositiveInt(raw: '0'));
+		Assert:areEqualInt(-1, FormatUtil:parsePositiveInt(raw: 'abc'));
+		Assert:areEqualInt(45, FormatUtil:parsePositiveInt(raw: ' 45 '));
+	}
 }
 
-Class of ISettingsStore is FakeSettingsStore{
+## In-memory fake implementing both [IShellSettingsStore] and [IActivitySettingsStore] for headless tests.
+Class of IShellSettingsStore, IActivitySettingsStore is FakeSettingsStore{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
 
 	merge [[String]] is using: [
 		['base', 'fabric', ThemePreset],
-		['specLangSpectate', 'coordinator', 'interfaces', ISettingsStore]
+		['specLangSpectate', 'coordinator', 'interfaces', [IActivitySettingsStore, IShellSettingsStore]]
 	];
 
 	ThemePreset is preset: ThemePreset:LIGHT;

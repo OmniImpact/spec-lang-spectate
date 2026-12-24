@@ -10,7 +10,10 @@ Class is DiskSnapshot{
 		['base', 'sys', [DiskIoStats, DiskPartition]]
 	];
 
+	## Mounted filesystem partitions sampled from the host OS.
 	Array of DiskPartition is partitions: Array();
+	## Cumulative block-device I/O counters sampled from the host OS.
 	Array of DiskIoStats is ioStats: Array();
+	## Monotonic sample timestamp in milliseconds.
 	Int is sampledAtMs: 0;
 }

@@ -10,6 +10,8 @@ Class is ProcessActionMeta{
 	];
 
 	## Returns the canonical display order for process-control actions.
+	##
+	## @return: Ordered list of [ProcessAction] values.
 	held Function of [ProcessAction] is ordered(){
 		return [
 			ProcessAction:PAUSE,
@@ -22,6 +24,9 @@ Class is ProcessActionMeta{
 	}
 
 	## Returns the concise button label for [action].
+	##
+	## @param action: Process control action.
+	## @return: Human-readable action label.
 	held Function of String is label(ProcessAction is action){
 		return match(on: action, when: [
 			ProcessAction:PAUSE:     { 'Pause' },

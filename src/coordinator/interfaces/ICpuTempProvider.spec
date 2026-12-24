@@ -5,6 +5,9 @@
 Interface is ICpuTempProvider{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 
-	## Returns current CPU package temperature in °C, or `-1.0` if unavailable.
+	## Returns current CPU package temperature in °C.
+	##
+	## @return: Temperature in degrees Celsius.
+	## @fallback: Returns `-1.0` when no thermal sensor is available.
 	Function of Float is sampleC();
 }

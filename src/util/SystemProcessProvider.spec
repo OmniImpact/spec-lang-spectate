@@ -1,7 +1,7 @@
 #! Package specLangSpectate:util
 #! Live [IProcessProvider] adapter backed by [Process:listProcesses].
 
-## Enumerates running OS processes via `base:sys:Process`.
+## Enumerates running OS processes and dispatches signals via `base:sys:Process`.
 Class of IProcessProvider is SystemProcessProvider{
 	replace [String] is namespace: ['specLangSpectate', 'util'];
 
@@ -11,40 +11,66 @@ Class of IProcessProvider is SystemProcessProvider{
 		['specLangSpectate', 'coordinator', 'interfaces', IProcessProvider]
 	];
 
+	local Process is proc: ();
+
 	## Returns a live snapshot of currently running OS processes.
+	##
+	## @return: List of [ProcessInfo] entries.
 	replace Function of Array of ProcessInfo is listProcesses(){
-		Process():listProcesses()
+		return proc:listProcesses();
 	}
 
 	## Returns current resident memory (KB) for [pid].
+	##
+	## @param pid: Target process ID.
+	## @return: Resident memory in KiB, or `0` if unavailable.
 	replace Function of Int is pidMemoryKb(Int is pid){
-		Process():pidMemoryKb(pid: pid)
+		return proc:pidMemoryKb(pid: pid);
 	}
 
 	## Returns cumulative CPU time (microseconds) for [pid].
+	##
+	## @param pid: Target process ID.
+	## @return: Cumulative CPU time in microseconds, or `0` if unavailable.
 	replace Function of Int is pidCpuTimeUs(Int is pid){
-		Process():pidCpuTimeUs(pid: pid)
+		return proc:pidCpuTimeUs(pid: pid);
 	}
 
 	## Returns `true` if [action] is supported on the current OS.
+	##
+	## @param action: Process control action to query.
+	## @return: `true` if supported by the host OS.
 	replace Function of Boolean is supportsAction(ProcessAction is action){
-		Process():supportsAction(action: action)
+		return proc:supportsAction(action: action);
 	}
 
 	## Sends process-control [action] to [pid].
+	##
+	## @param pid: Target process ID.
+	## @param action: Process control action to send.
+	## @return: `true` if the OS accepted the action.
 	replace Function of Boolean is sendAction(Int is pid, ProcessAction is action){
-		Process():sendAction(pid: pid, action: action)
+		return proc:sendAction(pid: pid, action: action);
 	}
 
 	## Returns the current Spectate process ID.
-	replace Function of Int is selfPid(){ Process():getPid() }
+	##
+	## @return: Current process ID.
+	replace Function of Int is selfPid(){
+		return proc:getPid();
+	}
 
 	## Returns the logical CPU thread count.
-	replace Function of Int is threadCount(){ Process():threadCount() }
+	##
+	## @return: Number of logical CPU threads.
+	replace Function of Int is threadCount(){
+		return proc:threadCount();
+	}
 
 	## Returns the current OS username from standard environment variables.
+	##
+	## @return: Active OS username, or empty string if unset.
 	replace Function of String is currentUser(){
-		local Process is proc: ();
 		local String is u: proc:getEnv(key: 'USER', default: '');
 		if { u:length() > 0 } then { return u; }
 		local String is l: proc:getEnv(key: 'LOGNAME', default: '');
