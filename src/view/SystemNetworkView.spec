@@ -14,7 +14,8 @@ Class is SystemNetworkView{
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row]],
 		['specLangSpectate', 'coordinator', 'interfaces', ISystemNetworkCoordinator],
-		['specLangSpectate', 'model', NetInterfaceRow]
+		['specLangSpectate', 'model', NetInterfaceRow],
+		['specLangSpectate', 'util', MonitorLabels]
 	];
 
 	local held Function of Node is infoPair(String is keyLabel, TextEmitter is valEmitter){
@@ -32,23 +33,23 @@ Class is SystemNetworkView{
 		local Node is leftCol: Column(
 			gapPt: 3.0,
 			children: Array([
-				SystemNetworkView:infoPair(keyLabel: 'Host:', valEmitter: sysNet:hostnameLabel()),
-				SystemNetworkView:infoPair(keyLabel: 'OS:', valEmitter: sysNet:osLabel()),
-				SystemNetworkView:infoPair(keyLabel: 'Kernel:', valEmitter: sysNet:kernelLabel()),
-				SystemNetworkView:infoPair(keyLabel: 'Arch:', valEmitter: sysNet:archLabel())
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_HOST, valEmitter: sysNet:hostnameLabel()),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_OS, valEmitter: sysNet:osLabel()),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_KERNEL, valEmitter: sysNet:kernelLabel()),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_ARCH, valEmitter: sysNet:archLabel())
 			])
 		);
 		local Node is rightCol: Column(
 			gapPt: 3.0,
 			children: Array([
-				SystemNetworkView:infoPair(keyLabel: 'CPU:', valEmitter: sysNet:cpuLabel()),
-				SystemNetworkView:infoPair(keyLabel: 'GPU:', valEmitter: sysNet:gpuLabel()),
-				SystemNetworkView:infoPair(keyLabel: 'Uptime:', valEmitter: sysNet:uptimeLabel()),
-				SystemNetworkView:infoPair(keyLabel: 'Load:', valEmitter: sysNet:loadAvgLabel())
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_CPU, valEmitter: sysNet:cpuLabel()),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_GPU, valEmitter: sysNet:gpuLabel()),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_UPTIME, valEmitter: sysNet:uptimeLabel()),
+				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_LOAD, valEmitter: sysNet:loadAvgLabel())
 			])
 		);
 		return GroupBox(
-			title: 'Host Details',
+			title: MonitorLabels:HOST_DETAILS,
 			paddingPt: 8.0,
 			child: Row(
 				gapPt: 20.0,
@@ -79,8 +80,8 @@ Class is SystemNetworkView{
 			minHeightPt: 90.0
 		);
 		local ChartLegend is netLegend: (items: Array([
-			ChartLegendItem(label: 'RX', color: ChartColor:PASSIVE),
-			ChartLegendItem(label: 'TX', color: ChartColor:ALERT)
+			ChartLegendItem(label: MonitorLabels:RX, color: ChartColor:PASSIVE),
+			ChartLegendItem(label: MonitorLabels:TX, color: ChartColor:ALERT)
 		]));
 		return GroupBox(
 			title: sysNet:networkTitle(),
@@ -127,7 +128,7 @@ Class is SystemNetworkView{
 			compact: true
 		);
 		local Node is ifaceBox: GroupBox(
-			title: 'Network Interfaces',
+			title: MonitorLabels:NETWORK_INTERFACES,
 			paddingPt: 6.0,
 			child: ifaceScroll
 		);

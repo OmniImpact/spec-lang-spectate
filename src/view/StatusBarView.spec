@@ -10,6 +10,7 @@ Class is StatusBarView{
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Node, Row, ZStack]],
 		['specLangSpectate', 'coordinator', 'interfaces', IShellCoordinator],
+		['specLangSpectate', 'util', MonitorLabels],
 		['specLangSpectate', 'view', IconButton]
 	];
 
@@ -39,7 +40,7 @@ Class is StatusBarView{
 		);
 		local Node is aboutBtn: IconButton:make(
 			svg: shell:aboutIcon(),
-			label: 'About',
+			label: MonitorLabels:ABOUT,
 			tooltip: 'About Spectate System Monitor',
 			onClick: shell:openAbout
 		);

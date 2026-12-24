@@ -15,7 +15,8 @@ Class is ActivityMonitorView{
 		]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
-		['specLangSpectate', 'coordinator', 'interfaces', IActivityCoordinator]
+		['specLangSpectate', 'coordinator', 'interfaces', IActivityCoordinator],
+		['specLangSpectate', 'util', MonitorLabels]
 	];
 
 	local held Function of Node is buildCoreBarButton(IActivityCoordinator is activity){
@@ -72,7 +73,7 @@ Class is ActivityMonitorView{
 			onSubmit: activity:applyWindowSeconds
 		);
 		local Node is popApply: Button(
-			label: 'Set',
+			label: MonitorLabels:SET,
 			onClick: activity:applyPendingWindowSeconds
 		);
 		local Node is popoverCard: Panel(
@@ -133,7 +134,7 @@ Class is ActivityMonitorView{
 					showBarLabels: true
 				) as IChartLayer,
 				AnnotationLayer(annotations: Array([
-					ChartAnnotation(value: 80.0, label: 'High', color: ChartColor:NEGATIVE)
+					ChartAnnotation(value: 80.0, label: MonitorLabels:HIGH, color: ChartColor:NEGATIVE)
 				])) as IChartLayer
 			]),
 			minY: 0.0,
@@ -244,7 +245,7 @@ Class is ActivityMonitorView{
 					value: activity:swapUsedPct(),
 					colorRule: coreColorRule,
 					showLabel: false,
-					bottomLabel: 'Swap',
+					bottomLabel: MonitorLabels:SWAP,
 					strokeWidthPt: 8.0,
 					cornerRadiusPt: 2.0
 				) as IChartLayer
@@ -286,9 +287,9 @@ Class is ActivityMonitorView{
 			children: Array([memChart as Node, swapGauge])
 		);
 		local ChartLegend is memLegend: (items: Array([
-			ChartLegendItem(label: 'Used', color: ChartColor:PASSIVE),
-			ChartLegendItem(label: 'Buffers', color: ChartColor:ALERT),
-			ChartLegendItem(label: 'Cached', color: ChartColor:POSITIVE)
+			ChartLegendItem(label: MonitorLabels:USED, color: ChartColor:PASSIVE),
+			ChartLegendItem(label: MonitorLabels:BUFFERS, color: ChartColor:ALERT),
+			ChartLegendItem(label: MonitorLabels:CACHED, color: ChartColor:POSITIVE)
 		]));
 		return GroupBox(title: activity:memoryTitle(), titleTrailing: memLegend as Node, paddingPt: 6.0, child: memRow);
 	}

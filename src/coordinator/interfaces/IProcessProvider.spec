@@ -56,4 +56,16 @@ Interface is IProcessProvider{
 	##
 	## @return: Active OS username, or empty string if unavailable.
 	Function of String is currentUser();
+
+	## Returns `true` if the current user can inspect metrics for [pid].
+	Function of Boolean is canInspectPid(Int is pid);
+
+	## Returns cumulative `[readBytes, writeBytes]` I/O counters for [pid], or empty array if unavailable.
+	Function of Array of Int is pidIoBytes(Int is pid);
+
+	## Returns live GPU utilization percentage (`0..100`) for [pid], or `-1` if unavailable.
+	Function of Int is pidGpuPct(Int is pid);
+
+	## Returns extended details `[exePath, startTimeMs, priority, handles]` for [pid], or empty array.
+	Function of Array of String is pidDetails(Int is pid);
 }

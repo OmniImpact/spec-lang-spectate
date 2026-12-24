@@ -10,6 +10,7 @@ Class is ProcessTreeView{
 		['base', 'suit', 'layout', [Column, Node, ZStack]],
 		['base', 'wardrobe', TreeView],
 		['specLangSpectate', 'coordinator', 'interfaces', IProcessCoordinator],
+		['specLangSpectate', 'util', MonitorLabels],
 		['specLangSpectate', 'view', [ProcessConfirmOverlay, ProcessFooterView]]
 	];
 
@@ -20,13 +21,16 @@ Class is ProcessTreeView{
 	held Function of Node is build(IProcessCoordinator is proc){
 		local Node is tree: TreeView(
 			rootsEmitter: proc:processTreeRoots(),
-			columnHeaders: Array(['Process', 'User', 'Group', 'PID']),
+			columnHeaders: Array([MonitorLabels:PROCESS, MonitorLabels:USER, MonitorLabels:GROUP, MonitorLabels:PID]),
 			showColumnLeaders: true,
 			showBorder: true,
 			showBackground: true,
 			autoFitOnResize: true,
+			underlineLeaves: true,
 			onToggle: proc:onTreeNodeToggle,
-			onSelect: proc:onTreeNodeSelect
+			onSelect: proc:onTreeNodeSelect,
+			onActivate: proc:onTreeNodeOpen,
+			onLeafClick: proc:onTreeNodeOpen
 		);
 		local Node is stacked: ZStack(
 			children: Array([

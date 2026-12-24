@@ -156,10 +156,20 @@ Interface is IProcessCoordinator{
 	## @param node: Selected [TreeNode].
 	Function is onTreeNodeSelect(TreeNode is node);
 
+	## Opens a mini per-process monitor window for [node] when double-clicked or clicked via link.
+	##
+	## @param node: Activated [TreeNode].
+	Function is onTreeNodeOpen(TreeNode is node);
+
 	## Tracks the selected process key (PID string) from the Process Grid.
 	##
 	## @param key: Row key (stringified PID).
 	Function is onGridKeySelect(String is key);
+
+	## Opens a mini per-process monitor window for the Process Grid row [key] (PID string).
+	##
+	## @param key: Row key (stringified PID).
+	Function is onGridKeyOpen(String is key);
 
 	## Requests confirmation for sending [action] to the selected process.
 	##

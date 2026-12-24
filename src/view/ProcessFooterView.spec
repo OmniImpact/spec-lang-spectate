@@ -10,6 +10,7 @@ Class is ProcessFooterView{
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', Node],
 		['specLangSpectate', 'coordinator', 'interfaces', IProcessCoordinator],
+		['specLangSpectate', 'util', MonitorLabels],
 		['specLangSpectate', 'view', IconButton]
 	];
 
@@ -32,7 +33,7 @@ Class is ProcessFooterView{
 			rightWidgets: Array([
 				TextInput(
 					text: proc:searchQuery(),
-					placeholder: 'Filter...',
+					placeholder: MonitorLabels:FILTER_PLACEHOLDER,
 					clearable: true,
 					minWidthPt: 100.0,
 					maxWidthPt: 170.0,
@@ -55,43 +56,43 @@ Class is ProcessFooterView{
 			centerWidgets: Array([
 				IconButton:make(
 					svg: proc:pauseIcon(),
-					label: 'Pause',
-					tooltip: 'Pause',
+					label: MonitorLabels:PAUSE,
+					tooltip: MonitorLabels:PAUSE,
 					visible: proc:canPause(),
 					onClick: proc:pauseSelected
 				),
 				IconButton:make(
 					svg: proc:resumeIcon(),
-					label: 'Resume',
-					tooltip: 'Resume',
+					label: MonitorLabels:RESUME,
+					tooltip: MonitorLabels:RESUME,
 					visible: proc:canResume(),
 					onClick: proc:resumeSelected
 				),
 				IconButton:make(
 					svg: proc:interruptIcon(),
-					label: 'Interrupt',
-					tooltip: 'Interrupt',
+					label: MonitorLabels:INTERRUPT,
+					tooltip: MonitorLabels:INTERRUPT,
 					visible: proc:canInterrupt(),
 					onClick: proc:interruptSelected
 				),
 				IconButton:make(
 					svg: proc:reloadIcon(),
-					label: 'Reload',
-					tooltip: 'Reload',
+					label: MonitorLabels:RELOAD,
+					tooltip: MonitorLabels:RELOAD,
 					visible: proc:canReload(),
 					onClick: proc:reloadSelected
 				),
 				IconButton:make(
 					svg: proc:terminateIcon(),
-					label: 'Terminate',
-					tooltip: 'Terminate',
+					label: MonitorLabels:TERMINATE,
+					tooltip: MonitorLabels:TERMINATE,
 					visible: proc:canTerminate(),
 					onClick: proc:terminateSelected
 				),
 				IconButton:make(
 					svg: proc:killIcon(),
-					label: 'Kill',
-					tooltip: 'Kill',
+					label: MonitorLabels:KILL,
+					tooltip: MonitorLabels:KILL,
 					visible: proc:canKill(),
 					onClick: proc:killSelected
 				)

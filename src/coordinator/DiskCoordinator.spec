@@ -11,7 +11,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 		['base', 'sys', [DiskIoStats, DiskPartition, as Time()]],
 		['specLangSpectate', 'coordinator', 'interfaces', [IDiskCoordinator, IDiskProvider]],
 		['specLangSpectate', 'model', [DiskIoRow, DiskSnapshot, DiskVolumeRow]],
-		['specLangSpectate', 'util', FormatUtil]
+		['specLangSpectate', 'util', [FormatUtil, MonitorLabels]]
 	];
 
 	local IDiskProvider is diskProvider;
@@ -94,7 +94,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 		local String is totW: FormatUtil:formatGbFromBytes(bytes: st:writeBytes);
 		return DiskIoRow(
 			device: st:device,
-			heading: "I/O ({{st:device}})",
+			heading: "{{MonitorLabels:IO}} ({{st:device}})",
 			ratesText: "R {{rStr}} · W {{wStr}} · {{iops}} IOPS",
 			totalsText: "Total: {{totR}} read · {{totW}} written",
 			activityRatio: actRatio

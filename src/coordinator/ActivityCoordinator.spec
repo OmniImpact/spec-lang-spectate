@@ -14,7 +14,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 			IActivityCoordinator, IActivitySettingsStore, ICoreCpuProvider, ICpuFreqProvider, ICpuTempProvider, IGpuProvider, IMemoryProvider
 		]],
 		['specLangSpectate', 'model', CoreCpuSnapshot],
-		['specLangSpectate', 'util', [FormatUtil, MonitorIcons]]
+		['specLangSpectate', 'util', [FormatUtil, MonitorIcons, MonitorLabels]]
 	];
 
 	local ICoreCpuProvider is coreCpuProvider;
@@ -33,7 +33,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local BoolEmitter is centerTempEm: (initial: false);
 	local FloatEmitter is cpuTempCEm: (initial: 0.0);
 	local TextEmitter is cpuTempLabelEm: (initial: '--.-°C');
-	local TextEmitter is cpuFreqLabelEm: (initial: 'Temperature');
+	local TextEmitter is cpuFreqLabelEm: (initial: MonitorLabels:TEMPERATURE);
 	local BoolEmitter is showSwapEm: (initial: false);
 	local FloatEmitter is swapUsedPctEm: (initial: 0.0);
 	local TextEmitter is swapUsedLblEm: (initial: '0.0 GB');
@@ -49,10 +49,10 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local FloatEmitter is memMaxGbEm: (initial: 1.0);
 	local FloatEmitter is gpuMemMaxGbEm: (initial: 1.0);
 	local TextEmitter is summaryEm: (initial: '');
-	local TextEmitter is cpuTitleEm: (initial: 'CPU Usage');
-	local TextEmitter is memTitleEm: (initial: 'Memory');
-	local TextEmitter is gpuUsageTitleEm: (initial: 'GPU Usage');
-	local TextEmitter is gpuMemTitleEm: (initial: 'GPU Memory');
+	local TextEmitter is cpuTitleEm: (initial: MonitorLabels:CPU_USAGE);
+	local TextEmitter is memTitleEm: (initial: MonitorLabels:MEMORY);
+	local TextEmitter is gpuUsageTitleEm: (initial: MonitorLabels:GPU_USAGE);
+	local TextEmitter is gpuMemTitleEm: (initial: MonitorLabels:GPU_MEMORY);
 	local HardwareInfo is hardwareInfo: ();
 	local Array of Int is prevTotals: Array();
 	local Array of Int is prevIdles: Array();
@@ -109,7 +109,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 			summaryEm:emit(value: hardwareInfo:osName);
 		}
 		if { hardwareInfo:gpuModel:length() > 0 } then {
-			gpuUsageTitleEm:emit(value: "GPU Usage · {{hardwareInfo:gpuModel}}");
+			gpuUsageTitleEm:emit(value: "{{MonitorLabels:GPU_USAGE}} · {{hardwareInfo:gpuModel}}");
 		}
 		applySnapshot(snap: coreCpuProvider:sample());
 		applyMemorySnapshot(snap: memoryProvider:sample());
@@ -169,7 +169,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		local [ChartSeries] is seriesOut: [];
 		times n { (Int is c)
 			seriesOut:push(item: ChartSeries(
-				name: "CPU {{c}}",
+				name: "{{MonitorLabels:CPU}} {{c}}",
 				values: copyArray(src: histories:get(index: c, default: Array())),
 				color: ChartViewport:paletteAt(idx: c),
 				fillAlpha: 44,
@@ -187,7 +187,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		local String is cpuLbl: if({ hardwareInfo:cpuModel:length() > 0 }, {
 			"{{hardwareInfo:cpuModel}} ({{n}} cores)"
 		}, {
-			"CPU Usage ({{n}} cores)"
+			"{{MonitorLabels:CPU_USAGE}} ({{n}} cores)"
 		});
 		if { cpuTitleEm:current() != cpuLbl } then {
 			cpuTitleEm:emit(value: cpuLbl);
@@ -197,9 +197,21 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local Function is publishMemoryCharts(){
 		local [ChartSeries] is memOut: [];
 		if { memUsedHist:length() > 0 } then {
-			memOut:push(item: ChartSeries(name: 'Used', values: copyArray(src: memUsedHist), color: ChartColor:PASSIVE, fillAlpha: 77, strokeWidthPt: 1.6));
-			memOut:push(item: ChartSeries(name: 'Buffers', values: copyArray(src: memBuffersHist), color: ChartColor:ALERT, fillAlpha: 77, strokeWidthPt: 1.6));
-			memOut:push(item: ChartSeries(name: 'Cached', values: copyArray(src: memCachedHist), color: ChartColor:POSITIVE, fillAlpha: 77, strokeWidthPt: 1.6));
+			memOut:push(item: ChartSeries(name: MonitorLabels:USED, values: copyArray(src: memUsedHist), color: ChartColor:PASSIVE, fillAlpha: 77, strokeWidthPt: 1.6));
+			memOut:push(item: ChartSeries(
+				name: MonitorLabels:BUFFERS,
+				values: copyArray(src: memBuffersHist),
+				color: ChartColor:ALERT,
+				fillAlpha: 77,
+				strokeWidthPt: 1.6
+			));
+			memOut:push(item: ChartSeries(
+				name: MonitorLabels:CACHED,
+				values: copyArray(src: memCachedHist),
+				color: ChartColor:POSITIVE,
+				fillAlpha: 77,
+				strokeWidthPt: 1.6
+			));
 		}
 		memSeriesEm:emit(value: memOut);
 	}
@@ -207,13 +219,13 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local Function is publishGpuCharts(){
 		local [ChartSeries] is gpuUOut: [];
 		if { gpuPresent && gpuUsageHist:length() > 0 } then {
-			gpuUOut:push(item: ChartSeries(name: 'GPU', values: copyArray(src: gpuUsageHist), color: ChartColor:MUTED, fillAlpha: 77, strokeWidthPt: 1.6));
+			gpuUOut:push(item: ChartSeries(name: MonitorLabels:GPU, values: copyArray(src: gpuUsageHist), color: ChartColor:MUTED, fillAlpha: 77, strokeWidthPt: 1.6));
 		}
 		gpuUsageSeriesEm:emit(value: gpuUOut);
 
 		local [ChartSeries] is gpuMOut: [];
 		if { gpuPresent && gpuHasVram && gpuMemHist:length() > 0 } then {
-			gpuMOut:push(item: ChartSeries(name: 'VRAM', values: copyArray(src: gpuMemHist), color: ChartColor:MUTED, fillAlpha: 77, strokeWidthPt: 1.6));
+			gpuMOut:push(item: ChartSeries(name: MonitorLabels:VRAM, values: copyArray(src: gpuMemHist), color: ChartColor:MUTED, fillAlpha: 77, strokeWidthPt: 1.6));
 		}
 		gpuMemSeriesEm:emit(value: gpuMOut);
 	}
@@ -279,7 +291,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		if { memMaxGbEm:current() != totGb } then {
 			memMaxGbEm:emit(value: totGb);
 		}
-		local String is memLbl: "Memory · {{FormatUtil:formatGbFromKb(kb: snap:totalKb)}}";
+		local String is memLbl: "{{MonitorLabels:MEMORY}} · {{FormatUtil:formatGbFromKb(kb: snap:totalKb)}}";
 		if { memTitleEm:current() != memLbl } then {
 			memTitleEm:emit(value: memLbl);
 		}
@@ -331,7 +343,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 				gpuMemMaxGbEm:emit(value: totGb);
 			}
 			local String is vramSize: FormatUtil:formatGbFromKb(kb: snap:vramTotalBytes / 1024);
-			local String is vramTitle: "GPU Memory · {{vramSize}}";
+			local String is vramTitle: "{{MonitorLabels:GPU_MEMORY}} · {{vramSize}}";
 			if { gpuMemTitleEm:current() != vramTitle } then {
 				gpuMemTitleEm:emit(value: vramTitle);
 			}
@@ -378,7 +390,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	##
 	## @param mhz: Live CPU frequency in MHz (`<= 0` falls back to `'Temperature'`).
 	Function is applyCpuFreqSnapshot(Int is mhz){
-		local String is lbl: 'Temperature';
+		local String is lbl: MonitorLabels:TEMPERATURE;
 		if { mhz > 0 } then {
 			local Int is hundredths: (mhz + 5) / 10;
 			local Int is whole: hundredths / 100;

@@ -13,10 +13,10 @@ Class of SpecUnitTest is MainTest{
 		['base', 'wardrobe', [TableRow, ToastKind, TreeNode]],
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['specLangSpectate', 'coordinator', [
-			ActivityCoordinator, DiskCoordinator, ProcessCoordinator, ShellCoordinator, SystemNetworkCoordinator
+			ActivityCoordinator, DiskCoordinator, MiniMonitorCoordinator, ProcessCoordinator, ShellCoordinator, SystemNetworkCoordinator
 		]],
 		['specLangSpectate', 'model', [
-			CoreCpuSnapshot, DiskIoRow, DiskSnapshot, DiskVolumeRow, NetInterfaceRow, NetworkSnapshot, ProcessSnapshot
+			CoreCpuSnapshot, DiskIoRow, DiskSnapshot, DiskVolumeRow, NetInterfaceRow, NetworkSnapshot, ProcessDetailSnapshot, ProcessSnapshot
 		]],
 		['specLangSpectate', 'util', [FormatUtil, ProcessTreeBuilder]]
 	];
@@ -618,6 +618,36 @@ Class of SpecUnitTest is MainTest{
 		Assert:isTrue(sn:footerSummary():current():startsWith(prefix: '1 interface'));
 	}
 
+	## Verifies mini-monitor window title, pin toggle, action dispatch, and auto-close on exit.
+	Function is testMiniMonitorCoordinator(){
+		local FakeProcessProvider is prov: (cores: 2);
+		local Boolean is exitedFlag: false;
+		local Boolean is lastPin: false;
+		local MiniMonitorCoordinator is mini: (
+			pid: 1,
+			name: 'demo.exe',
+			provider: prov,
+			user: 'danie',
+			group: 'danie',
+			ppid: 4,
+			onPinChanged: local Function(Boolean is p){ lastPin: p; },
+			onExited: local Function(){ exitedFlag: true; }
+		);
+		Assert:areEqualString('demo.exe (1)', mini:windowTitle());
+		Assert:areEqualString('1', mini:pidLabel():current());
+		Assert:areEqualString('4', mini:ppidLabel():current());
+		Assert:areEqualString('danie / danie', mini:userGroupLabel():current());
+		Assert:isFalse(mini:pinned():current());
+		mini:togglePin();
+		Assert:isTrue(mini:pinned():current());
+		Assert:isTrue(lastPin);
+		mini:killProcess();
+		Assert:areEqualInt(1, prov:lastActionPid);
+		Assert:isTrue(prov:lastAction == ProcessAction:KILL);
+		mini:applySnapshot(snap: ProcessDetailSnapshot(pid: 1, alive: false, sampledAtMs: 2000));
+		Assert:isTrue(exitedFlag);
+	}
+
 	## Verifies [ShellCoordinator] refresh callback invocation and invalid persisted setting fallbacks.
 	Function is testShellRefreshCallbackAndInvalidDefaults(){
 		local FakeSettingsStore is store: (selectedTab: 99, refreshMs: 12345);
@@ -764,6 +794,22 @@ Class of IProcessProvider is FakeProcessProvider{
 	replace Function of Int is threadCount(){ cores }
 
 	replace Function of String is currentUser(){ userName }
+
+	replace Function of Boolean is canInspectPid(Int is pid){
+		return pid > 0;
+	}
+
+	replace Function of Array of Int is pidIoBytes(Int is _pid){
+		return Array([1048576, 524288]);
+	}
+
+	replace Function of Int is pidGpuPct(Int is _pid){
+		return -1;
+	}
+
+	replace Function of Array of String is pidDetails(Int is _pid){
+		return Array(['C:\\app.exe', '1700000000000', '32', '42']);
+	}
 }
 
 Class of IDiskProvider is FakeDiskProvider{

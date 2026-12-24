@@ -20,7 +20,8 @@ Class is ProcessTreeBuilder{
 	## @return: Root [TreeNode]s with nested parent/child links populated.
 	held Function of Array of TreeNode is build(
 		Array of ProcessInfo is procs,
-		Map[String, Boolean] is collapsedIds: Map()
+		Map[String, Boolean] is collapsedIds: Map(),
+		Map[String, Boolean] is inspectableByPid: Map()
 	){
 		local Map[String, TreeNode] is byPid: Map();
 		local Array of TreeNode is nodes: Array();
@@ -28,7 +29,8 @@ Class is ProcessTreeBuilder{
 			local String is key: p:pid as String;
 			local Array of String is cols: Array([p:user, p:group, key]);
 			local Boolean is isCollapsed: collapsedIds:has(key: key);
-			local TreeNode is node: (id: key, label: p:name, expanded: !isCollapsed, columns: cols);
+			local Boolean is canOpen: inspectableByPid:get(key: key, default: true);
+			local TreeNode is node: (id: key, label: p:name, expanded: !isCollapsed, canActivate: canOpen, columns: cols);
 			byPid:set(key: key, value: node);
 			nodes:add(item: node);
 		});

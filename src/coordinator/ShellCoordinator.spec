@@ -9,7 +9,7 @@ Class of IShellCoordinator is ShellCoordinator{
 		['base', 'fabric', ThemePreset],
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['specLangSpectate', 'coordinator', 'interfaces', [IShellCoordinator, IShellSettingsStore]],
-		['specLangSpectate', 'util', [MonitorIcons, MonitorTab, RefreshRate]]
+		['specLangSpectate', 'util', [MonitorIcons, MonitorLabels, MonitorTab, RefreshRate]]
 	];
 
 	local [MonitorTab] is tabs: [
@@ -41,7 +41,7 @@ Class of IShellCoordinator is ShellCoordinator{
 	local StringListEmitter is refreshRateOptionsEm: (initial: ShellCoordinator:buildRateLabels(list: rates));
 	local IntEmitter is refreshRateIndexEm: (initial: ShellCoordinator:indexForRateMs(list: rates, targetMs: RefreshRate:NORMAL_1S:value()));
 	local EnumEmitter of ThemePreset is themePresetEm: (initial: ThemePreset:LIGHT);
-	local TextEmitter is themeLabelEm: (initial: 'Light');
+	local TextEmitter is themeLabelEm: (initial: MonitorLabels:LIGHT);
 	local BoolEmitter is isDarkThemeEm: (initial: false);
 	local BoolEmitter is isLightThemeEm: (initial: true);
 	local BoolEmitter is aboutOpenEm: (initial: false);
@@ -106,7 +106,7 @@ Class of IShellCoordinator is ShellCoordinator{
 	local Function is applyThemeState(ThemePreset is preset){
 		local Boolean is isDark: preset == ThemePreset:DARK;
 		themePresetEm:emit(value: preset);
-		themeLabelEm:emit(value: if({ isDark }, { 'Dark' }, { 'Light' }));
+		themeLabelEm:emit(value: if({ isDark }, { MonitorLabels:DARK }, { MonitorLabels:LIGHT }));
 		isDarkThemeEm:emit(value: isDark);
 		isLightThemeEm:emit(value: !isDark);
 	}

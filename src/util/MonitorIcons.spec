@@ -37,6 +37,10 @@ Class is MonitorIcons{
 	held String is FLAME: 'resources/icons/flame.svg';
 	## Bundled path for the Activity Monitor Swap gauge toggle icon.
 	held String is SWAP: 'resources/icons/swap.svg';
+	## Bundled path for the mini-monitor window pin toggle icon.
+	held String is PIN: 'resources/icons/pin.svg';
+	## Bundled path for the mini-monitor window opacity lens icon.
+	held String is OPACITY: 'resources/icons/opacity.svg';
 	local held Bundle is bundle: ();
 
 	## Returns the SVG source for process [action].

@@ -10,6 +10,7 @@ Class is ProcessGridView{
 		['base', 'suit', 'layout', [Column, Node, ZStack]],
 		['base', 'wardrobe', TableView],
 		['specLangSpectate', 'coordinator', 'interfaces', IProcessCoordinator],
+		['specLangSpectate', 'util', MonitorLabels],
 		['specLangSpectate', 'view', [ProcessConfirmOverlay, ProcessFooterView]]
 	];
 
@@ -19,13 +20,18 @@ Class is ProcessGridView{
 	## @return: Declarative Process Grid [Node] tree.
 	held Function of Node is build(IProcessCoordinator is proc){
 		local Node is table: TableView(
-			columns: Array(['PID', 'Name', 'User', 'Group', 'PPID', 'CPU', 'Memory']),
+			columns: Array([
+				MonitorLabels:PID, MonitorLabels:NAME, MonitorLabels:USER, MonitorLabels:GROUP,
+				MonitorLabels:PPID, MonitorLabels:CPU, MonitorLabels:MEMORY
+			]),
 			tableRowsEmitter: proc:processGridRows(),
 			expand: true,
 			flexCol: 1,
+			linkCol: 1,
 			sortable: true,
 			autoSort: true,
-			onSelectKey: proc:onGridKeySelect
+			onSelectKey: proc:onGridKeySelect,
+			onActivateKey: proc:onGridKeyOpen
 		);
 		local Node is stacked: ZStack(
 			children: Array([

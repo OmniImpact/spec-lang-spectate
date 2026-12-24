@@ -16,6 +16,8 @@ Class is ProcessSnapshot{
 	Array of Int is cpuUs: Array();
 	## Resident set size in KiB parallel to [procs].
 	Array of Int is memKb: Array();
+	## Whether the current user has permission to inspect each PID, parallel to [procs].
+	Array of Boolean is inspectable: Array();
 	## Monotonic sample timestamp in milliseconds.
 	Int is sampledAtMs: 0;
 }

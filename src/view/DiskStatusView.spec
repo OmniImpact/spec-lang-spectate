@@ -11,7 +11,8 @@ Class is DiskStatusView{
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row]],
 		['specLangSpectate', 'coordinator', 'interfaces', IDiskCoordinator],
-		['specLangSpectate', 'model', [DiskIoRow, DiskVolumeRow]]
+		['specLangSpectate', 'model', [DiskIoRow, DiskVolumeRow]],
+		['specLangSpectate', 'util', MonitorLabels]
 	];
 
 	local held Function of Node is buildIoSection(String is heading, String is ratesText, String is totalsText, Float is activityRatio){
@@ -86,7 +87,7 @@ Class is DiskStatusView{
 			itemBuilder: DiskStatusView:buildUnmatchedIoCard
 		);
 		local Node is otherBox: GroupBox(
-			title: 'Other Devices',
+			title: MonitorLabels:OTHER_DEVICES,
 			paddingPt: 8.0,
 			visible: disk:hasUnmatchedIo(),
 			child: unmatchedCol as Node

@@ -9,19 +9,19 @@ Class is Main{
 		['base', 'cli', Cli],
 		['base', 'fabric', ThemePreset],
 		['base', 'signal', SignalBag],
-		['base', 'struct', Map],
-		['base', 'sys', [as Defer(), GpuStats, HardwareInfo, MemoryStats, as Output(), SystemStats, as Time()]],
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', [as Defer(), GpuStats, HardwareInfo, MemoryStats, as Output(), SpinLock, SystemStats, as Time()]],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'suit', [InputEvent, KeyCode, KeyMod, SuitApp, Theme]],
+		['base', 'suit', [InputEvent, KeyCode, KeyMod, SuitApp, SuitSecondaryWindow, Theme]],
 		['specLangSpectate', 'coordinator', [
-			ActivityCoordinator, DiskCoordinator, ProcessCoordinator, ShellCoordinator, SystemNetworkCoordinator
+			ActivityCoordinator, DiskCoordinator, MiniMonitorCoordinator, ProcessCoordinator, ShellCoordinator, SystemNetworkCoordinator
 		]],
-		['specLangSpectate', 'model', [CoreCpuSnapshot, DiskSnapshot, NetworkSnapshot, ProcessSnapshot]],
+		['specLangSpectate', 'model', [CoreCpuSnapshot, DiskSnapshot, NetworkSnapshot, ProcessDetailSnapshot, ProcessSnapshot]],
 		['specLangSpectate', 'util', [
 			AppConfigStore, MonitorIcons, SystemCoreCpuReader, SystemCpuFreqProvider, SystemCpuTempProvider,
 			SystemDiskProvider, SystemGpuProvider, SystemMemoryProvider, SystemNetworkProvider, SystemProcessProvider
 		]],
-		['specLangSpectate', 'view', AppView]
+		['specLangSpectate', 'view', [AppView, MiniMonitorView]]
 	];
 
 	local Function is drainQueues(
@@ -33,15 +33,18 @@ Class is Main{
 		>>Float<< is tempSnapQ,
 		>>Int<< is freqSnapQ,
 		>>NetworkSnapshot<< is netSnapQ,
+		>>ProcessDetailSnapshot<< is miniSnapQ,
+		Map[Int, MiniMonitorCoordinator] is miniCoords,
+		SystemProcessProvider is procProv,
 		ProcessCoordinator is procCoord,
 		DiskCoordinator is diskCoord,
 		ActivityCoordinator is actCoord,
 		SystemNetworkCoordinator is sysNetCoord
 	){
 		local ProcessSnapshot is latest: ();
-		local Boolean is gotOne: false;
-		snapQ:drain(action: local Function(ProcessSnapshot is s){ latest: s; gotOne: true; });
-		if { gotOne } then { procCoord:applySnapshot(snap: latest); }
+		local Boolean is got: false;
+		snapQ:drain(action: local Function(ProcessSnapshot is s){ latest: s; got: true; });
+		if { got } then { procCoord:applySnapshot(snap: latest); }
 		local DiskSnapshot is latestDisk: ();
 		local Boolean is gotDisk: false;
 		diskSnapQ:drain(action: local Function(DiskSnapshot is d){ latestDisk: d; gotDisk: true; });
@@ -70,6 +73,46 @@ Class is Main{
 		local Boolean is gotNet: false;
 		netSnapQ:drain(action: local Function(NetworkSnapshot is ns){ latestNet: ns; gotNet: true; });
 		if { gotNet } then { sysNetCoord:applySnapshot(snap: latestNet); }
+		local MiniMonitorCoordinator is dummyMini: (pid: 0, name: '', provider: procProv);
+		miniSnapQ:drain(action: local Function(ProcessDetailSnapshot is ds){
+			if { miniCoords:has(key: ds:pid) } then {
+				local MiniMonitorCoordinator is mc: miniCoords:get(key: ds:pid, default: dummyMini);
+				mc:applySnapshot(snap: ds);
+			}
+		});
+	}
+
+	local Function is removeMiniPid(SpinLock is lock, Array of Int is pids, Int is target){
+		lock:lock();
+		local Int is i: 0;
+		while { i < pids:length() } {
+			if { pids:get(index: i, default: 0) == target } then {
+				pids:removeAt(index: i);
+			} else {
+				i++;
+			}
+		}
+		lock:unlock();
+	}
+
+	local Function is sampleMiniMonitors(
+		SpinLock is lock,
+		Array of Int is pids,
+		SystemProcessProvider is procProv,
+		>>ProcessDetailSnapshot<< is miniSnapQ
+	){
+		local Array of Int is copy: Array();
+		lock:lock();
+		times pids:length() { (Int is i)
+			copy:add(item: pids:get(index: i, default: 0));
+		}
+		lock:unlock();
+		times copy:length() { (Int is mi)
+			local Int is mp: copy:get(index: mi, default: 0);
+			if { mp > 0 } then {
+				miniSnapQ:push(item: MiniMonitorCoordinator:sampleSnapshot(provider: procProv, pid: mp, name: ''));
+			}
+		}
 	}
 
 	local Function of Boolean is handleGlobalCtrlShortcut(
@@ -124,19 +167,16 @@ Class is Main{
 		local Function of Boolean(InputEvent) is dispatchFn: target:dispatchRootInput;
 		local Function() is redrawFn: target:requestUiRedraw;
 		target:onInput: local Function(InputEvent is ev){
-			local Boolean is shortcutHandled: false;
 			match ev when [
 				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
 					if { pressed && handleGlobalCtrlShortcut(key: key, mods: mods, shell: shell, actCoord: actCoord) } then {
-						shortcutHandled: true;
 						redrawFn();
+						return;
 					}
 				},
 				else: local Function(){ local Int is _noop: 0; }
 			]
-			if { shortcutHandled } then { return; }
-			local Boolean is handled: dispatchFn(ev);
-			if { !handled } then {
+			if { !dispatchFn(ev) } then {
 				match ev when [
 					InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is _mods){
 						if { pressed && handleFallbackKeyShortcut(key: key, shell: shell, procCoord: procCoord, actCoord: actCoord) } then {
@@ -147,6 +187,78 @@ Class is Main{
 				]
 			}
 		};
+	}
+
+	local Function of ProcessCoordinator is createProcessCoordinator(
+		SuitApp is app,
+		AppConfigStore is store,
+		SystemProcessProvider is mainProcProv,
+		|Int| is currentRateMs,
+		ActivityCoordinator is actCoord,
+		SystemNetworkCoordinator is sysNetCoord,
+		Map[Int, MiniMonitorCoordinator] is miniCoords,
+		Map[Int, SuitSecondaryWindow] is miniWins,
+		SpinLock is miniPidsLock,
+		Array of Int is openMiniPids
+	){
+		local SuitSecondaryWindow is dummyWin: ();
+		local Function is closeMini: local Function(Int is pid){
+			if { miniWins:has(key: pid) } then {
+				local SuitSecondaryWindow is sw: miniWins:get(key: pid, default: dummyWin);
+				miniWins:remove(key: pid);
+				app:closeSecondaryWindow(sec: sw);
+			}
+			miniCoords:remove(key: pid);
+			removeMiniPid(lock: miniPidsLock, pids: openMiniPids, target: pid);
+		};
+		return ProcessCoordinator(
+			processProvider: mainProcProv,
+			onOpenMiniMonitor: local Function(Int is pid, String is name, String is user, String is group, Int is ppid){
+				if { miniWins:has(key: pid) } then { return; }
+				local MiniMonitorCoordinator is mc: (
+					pid: pid,
+					name: name,
+					provider: mainProcProv,
+					windowSec: store:loadChartWindowSec(),
+					refreshMs: currentRateMs:get(),
+					user: user,
+					group: group,
+					ppid: ppid,
+					onPinChanged: local Function(Boolean is isPinned){
+						if { miniWins:has(key: pid) } then {
+							local SuitSecondaryWindow is sw: miniWins:get(key: pid, default: dummyWin);
+							sw:setDecorated(enabled: !isPinned);
+							sw:setAlwaysOnTop(enabled: isPinned);
+							sw:setMoveLocked(locked: isPinned);
+						}
+					},
+					onOpacityChanged: local Function(Int is pct){
+						if { miniWins:has(key: pid) } then {
+							miniWins:get(key: pid, default: dummyWin):setOpacity(percent: pct);
+						}
+					},
+					onExited: local Function(){ closeMini(pid); }
+				);
+				local SuitSecondaryWindow is sec: app:openSecondaryWindow(
+					title: mc:windowTitle(),
+					width: 440,
+					height: 290,
+					decorated: true,
+					root: MiniMonitorView:build(mini: mc, activity: actCoord, sysNet: sysNetCoord),
+					onCloseRequest: local Function of Boolean(){
+						miniWins:remove(key: pid);
+						miniCoords:remove(key: pid);
+						removeMiniPid(lock: miniPidsLock, pids: openMiniPids, target: pid);
+						return true;
+					}
+				);
+				miniCoords:set(key: pid, value: mc);
+				miniWins:set(key: pid, value: sec);
+				miniPidsLock:lock();
+				openMiniPids:add(item: pid);
+				miniPidsLock:unlock();
+			}
+		);
 	}
 
 	## Initializes the application composition root, binds coordinators to [AppView], and runs the UI loop.
@@ -166,6 +278,11 @@ Class is Main{
 		local >>Float<< is tempSnapQ: ();
 		local >>Int<< is freqSnapQ: ();
 		local >>NetworkSnapshot<< is netSnapQ: ();
+		local >>ProcessDetailSnapshot<< is miniSnapQ: ();
+		local Map[Int, MiniMonitorCoordinator] is miniCoords: Map();
+		local Map[Int, SuitSecondaryWindow] is miniWins: Map();
+		local SpinLock is miniPidsLock: ();
+		local Array of Int is openMiniPids: Array();
 
 		local AppConfigStore is store: ();
 		local Int is initialRateMs: store:loadRefreshRateMs();
@@ -185,15 +302,35 @@ Class is Main{
 			hardwareInfo: hwInfo,
 			refreshMs: initialRateMs
 		);
+		local SystemProcessProvider is mainProcProv: ();
+		local MiniMonitorCoordinator is dummyCoord: (pid: 0, name: '', provider: mainProcProv);
 		local ShellCoordinator is shell: (
 			store: store,
 			onRefreshMsChanged: local Function(Int is nextMs){
 				currentRateMs:set(value: nextMs);
 				actCoord:setRefreshMs(ms: nextMs);
 				sysNetCoord:setRefreshMs(ms: nextMs);
+				local Array of Int is ks: miniCoords:keys();
+				times ks:length() { (Int is i)
+					local Int is k: ks:get(index: i, default: 0);
+					if { miniCoords:has(key: k) } then {
+						miniCoords:get(key: k, default: dummyCoord):setRefreshMs(ms: nextMs);
+					}
+				}
 			}
 		);
-		local ProcessCoordinator is procCoord: (processProvider: SystemProcessProvider());
+		local ProcessCoordinator is procCoord: createProcessCoordinator(
+			app: app,
+			store: store,
+			mainProcProv: mainProcProv,
+			currentRateMs: currentRateMs,
+			actCoord: actCoord,
+			sysNetCoord: sysNetCoord,
+			miniCoords: miniCoords,
+			miniWins: miniWins,
+			miniPidsLock: miniPidsLock,
+			openMiniPids: openMiniPids
+		);
 		local DiskCoordinator is diskCoord: (diskProvider: SystemDiskProvider());
 		currentRateMs:set(value: shell:refreshRateMs());
 
@@ -233,6 +370,7 @@ Class is Main{
 					tempSnapQ:push(item: tempProv:sampleC());
 					freqSnapQ:push(item: freqProv:sampleMhz());
 					netSnapQ:push(item: SystemNetworkCoordinator:sampleSnapshot(provider: netProv));
+					sampleMiniMonitors(lock: miniPidsLock, pids: openMiniPids, procProv: procProv, miniSnapQ: miniSnapQ);
 					app:requestUiRedraw();
 				});
 				activeTimerId:set(value: nextId);
@@ -256,6 +394,7 @@ Class is Main{
 				drainQueues(
 					snapQ: snapQ, diskSnapQ: diskSnapQ, coreSnapQ: coreSnapQ,
 					memSnapQ: memSnapQ, gpuSnapQ: gpuSnapQ, tempSnapQ: tempSnapQ, freqSnapQ: freqSnapQ, netSnapQ: netSnapQ,
+					miniSnapQ: miniSnapQ, miniCoords: miniCoords, procProv: mainProcProv,
 					procCoord: procCoord, diskCoord: diskCoord, actCoord: actCoord, sysNetCoord: sysNetCoord
 				);
 			};

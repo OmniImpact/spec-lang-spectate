@@ -10,7 +10,8 @@ Class is ProcessConfirmOverlay{
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, Node, Padding]],
 		['base', 'wardrobe', Toast],
-		['specLangSpectate', 'coordinator', 'interfaces', IProcessCoordinator]
+		['specLangSpectate', 'coordinator', 'interfaces', IProcessCoordinator],
+		['specLangSpectate', 'util', MonitorLabels]
 	];
 
 	## Returns a bottom-aligned [Toast] overlay bound reactively to [proc].
@@ -23,7 +24,7 @@ Class is ProcessConfirmOverlay{
 			onClick: proc:confirmPendingAction
 		);
 		local Button is cancelBtn: (
-			label: 'Cancel',
+			label: MonitorLabels:CANCEL,
 			onClick: proc:cancelPendingAction
 		);
 		local Toast is toast: (

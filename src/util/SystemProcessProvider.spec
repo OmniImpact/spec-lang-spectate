@@ -77,4 +77,20 @@ Class of IProcessProvider is SystemProcessProvider{
 		if { l:length() > 0 } then { return l; }
 		return proc:getEnv(key: 'USERNAME', default: '');
 	}
+
+	replace Function of Boolean is canInspectPid(Int is pid){
+		return proc:canInspectPid(pid: pid);
+	}
+
+	replace Function of Array of Int is pidIoBytes(Int is pid){
+		return proc:pidIoBytes(pid: pid);
+	}
+
+	replace Function of Int is pidGpuPct(Int is pid){
+		return proc:pidGpuPct(pid: pid);
+	}
+
+	replace Function of Array of String is pidDetails(Int is pid){
+		return proc:pidDetails(pid: pid);
+	}
 }

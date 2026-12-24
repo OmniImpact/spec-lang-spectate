@@ -12,7 +12,7 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 		['base', 'sys', [HardwareInfo, HostStatus, NetInterfaceStats, as Time()]],
 		['specLangSpectate', 'coordinator', 'interfaces', [ISystemNetworkCoordinator, ISystemNetworkProvider]],
 		['specLangSpectate', 'model', [NetInterfaceRow, NetworkSnapshot]],
-		['specLangSpectate', 'util', FormatUtil]
+		['specLangSpectate', 'util', [FormatUtil, MonitorLabels]]
 	];
 
 	local ISystemNetworkProvider is provider;
@@ -22,15 +22,15 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 	local Array of Float is rxHist: Array();
 	local Array of Float is txHist: Array();
 
-	local TextEmitter is hostnameEm: (initial: 'Unknown');
-	local TextEmitter is osEm: (initial: 'Unknown');
-	local TextEmitter is kernelEm: (initial: 'Unknown');
-	local TextEmitter is archEm: (initial: 'Unknown');
-	local TextEmitter is cpuEm: (initial: 'Unknown');
-	local TextEmitter is gpuEm: (initial: 'None detected');
+	local TextEmitter is hostnameEm: (initial: MonitorLabels:UNKNOWN);
+	local TextEmitter is osEm: (initial: MonitorLabels:UNKNOWN);
+	local TextEmitter is kernelEm: (initial: MonitorLabels:UNKNOWN);
+	local TextEmitter is archEm: (initial: MonitorLabels:UNKNOWN);
+	local TextEmitter is cpuEm: (initial: MonitorLabels:UNKNOWN);
+	local TextEmitter is gpuEm: (initial: MonitorLabels:NONE_DETECTED);
 	local TextEmitter is uptimeEm: (initial: '0s');
 	local TextEmitter is loadAvgEm: (initial: '0.00 · 0.00 · 0.00');
-	local TextEmitter is netTitleEm: (initial: 'Network');
+	local TextEmitter is netTitleEm: (initial: MonitorLabels:NETWORK);
 	local ListEmitter of ChartSeries is netSeriesEm: ();
 	local FloatEmitter is netMaxMbEm: (initial: 1.0);
 	local ListEmitter of NetInterfaceRow is ifacesEm: ();
@@ -105,8 +105,8 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 		local Array of Float is txCopy: Array();
 		times txHist:length() { (Int is j) txCopy:add(item: txHist:get(index: j, default: 0.0)); }
 		netSeriesEm:emit(value: [
-			ChartSeries(name: 'RX', color: ChartColor:PASSIVE, values: rxCopy, strokeWidthPt: 1.8),
-			ChartSeries(name: 'TX', color: ChartColor:ALERT, values: txCopy, strokeWidthPt: 1.8)
+			ChartSeries(name: MonitorLabels:RX, color: ChartColor:PASSIVE, values: rxCopy, strokeWidthPt: 1.8),
+			ChartSeries(name: MonitorLabels:TX, color: ChartColor:ALERT, values: txCopy, strokeWidthPt: 1.8)
 		]);
 	}
 
@@ -146,13 +146,13 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 			aggRxTenths: aggRxTenths + rxTenths;
 			aggTxTenths: aggTxTenths + txTenths;
 			local String is stText: if { st:isUp } then {
-				if { st:speedMbps > 0 } then { "Up · {{st:speedMbps}} Mbps" } else { 'Up' }
-			} else { 'Down' };
+				if { st:speedMbps > 0 } then { "{{MonitorLabels:UP}} · {{st:speedMbps}} Mbps" } else { MonitorLabels:UP }
+			} else { MonitorLabels:DOWN };
 			rows:push(item: NetInterfaceRow(
 				name: st:name,
 				statusText: stText,
-				ratesText: "RX {{FormatUtil:formatRateMb(tenths: rxTenths)}} · TX {{FormatUtil:formatRateMb(tenths: txTenths)}}",
-				totalsText: "Total: {{FormatUtil:formatGbFromBytes(bytes: st:rxBytes)}} RX · {{FormatUtil:formatGbFromBytes(bytes: st:txBytes)}} TX"
+				ratesText: "{{MonitorLabels:RX}} {{FormatUtil:formatRateMb(tenths: rxTenths)}} · {{MonitorLabels:TX}} {{FormatUtil:formatRateMb(tenths: txTenths)}}",
+				totalsText: "Total: {{FormatUtil:formatGbFromBytes(bytes: st:rxBytes)}} {{MonitorLabels:RX}} · {{FormatUtil:formatGbFromBytes(bytes: st:txBytes)}} {{MonitorLabels:TX}}"
 			));
 		}
 
@@ -165,11 +165,11 @@ Class of ISystemNetworkCoordinator is SystemNetworkCoordinator{
 		while { rxHist:length() > cap } { rxHist:removeAt(index: 0); }
 		while { txHist:length() > cap } { txHist:removeAt(index: 0); }
 
-		netTitleEm:emit(value: "Network · RX {{FormatUtil:formatRateMb(tenths: aggRxTenths)}} · TX {{FormatUtil:formatRateMb(tenths: aggTxTenths)}}");
+		netTitleEm:emit(value: "{{MonitorLabels:NETWORK}} · {{MonitorLabels:RX}} {{FormatUtil:formatRateMb(tenths: aggRxTenths)}} · {{MonitorLabels:TX}} {{FormatUtil:formatRateMb(tenths: aggTxTenths)}}");
 		ifacesEm:emit(value: rows);
 		local Int is count: rows:length();
 		local String is noun: if { count == 1 } then { 'interface' } else { 'interfaces' };
-		footerEm:emit(value: "{{count}} {{noun}} · Total RX {{FormatUtil:formatGbFromBytes(bytes: aggRxBytes)}} · TX {{FormatUtil:formatGbFromBytes(bytes: aggTxBytes)}}");
+		footerEm:emit(value: "{{count}} {{noun}} · Total {{MonitorLabels:RX}} {{FormatUtil:formatGbFromBytes(bytes: aggRxBytes)}} · {{MonitorLabels:TX}} {{FormatUtil:formatGbFromBytes(bytes: aggTxBytes)}}");
 		publishChart();
 	}
 
