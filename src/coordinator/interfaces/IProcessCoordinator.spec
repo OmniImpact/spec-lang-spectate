@@ -103,11 +103,17 @@ Interface is IProcessCoordinator{
 	## Opens a mini per-process monitor window for [node] when double-clicked or clicked via link.
 	Function is onTreeNodeOpen(TreeNode is node);
 
+	## Opens a summed group mini-monitor window for [node] and all its descendants when its badge is clicked.
+	Function is onTreeBadgeClick(TreeNode is node);
+
 	## Tracks the selected process key (PID string) from the Process Grid.
 	Function is onGridKeySelect(String is key);
 
 	## Opens a mini per-process monitor window for the Process Grid row [key] (PID string).
 	Function is onGridKeyOpen(String is key);
+
+	## Opens a summed group mini-monitor window when the Process Grid badge for [key] is clicked.
+	Function is onGridKeyBadgeClick(String is key);
 
 	## Requests confirmation for sending [action] to the selected process.
 	Function is onProcessAction(ProcessAction is action);

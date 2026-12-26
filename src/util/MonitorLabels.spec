@@ -92,6 +92,14 @@ Class is MonitorLabels{
 	held String is KEY_PID: 'PID:';
 	## Key label for Parent PID row.
 	held String is KEY_PPID: 'Parent PID:';
+	## Short key label for Parent PID on compact cards.
+	held String is KEY_PARENT: 'Parent:';
+	## Short key label for User on compact cards.
+	held String is KEY_USER: 'User:';
+	## Short key label for Group on compact cards.
+	held String is KEY_GROUP: 'Group:';
+	## Short key label for direct child count on compact cards.
+	held String is KEY_CHILDREN: 'Children:';
 	## Key label for User / Group row.
 	held String is KEY_USER_GROUP: 'User / Group:';
 	## Key label for Handles row.

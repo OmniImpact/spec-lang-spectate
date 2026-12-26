@@ -27,10 +27,12 @@ Class is ProcessTreeView{
 			showBackground: true,
 			autoFitOnResize: true,
 			underlineLeaves: true,
+			underlineActivatable: true,
 			onToggle: proc:onTreeNodeToggle,
 			onSelect: proc:onTreeNodeSelect,
 			onActivate: proc:onTreeNodeOpen,
-			onLeafClick: proc:onTreeNodeOpen
+			onLeafClick: proc:onTreeNodeOpen,
+			onBadgeClick: proc:onTreeBadgeClick
 		);
 		local Node is stacked: ZStack(
 			children: Array([

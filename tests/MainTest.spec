@@ -16,7 +16,7 @@ Class of SpecUnitTest is MainTest{
 			ActivityCoordinator, DiskCoordinator, MiniMonitorCoordinator, ProcessCoordinator, ShellCoordinator, SystemNetworkCoordinator
 		]],
 		['specLangSpectate', 'model', [
-			CoreCpuSnapshot, DiskIoRow, DiskSnapshot, DiskVolumeRow, NetInterfaceRow, NetworkSnapshot, ProcessDetailSnapshot, ProcessSnapshot
+			CoreCpuSnapshot, DiskIoRow, DiskSnapshot, DiskVolumeRow, MiniProcessCardRow, NetInterfaceRow, NetworkSnapshot, ProcessDetailSnapshot, ProcessSnapshot
 		]],
 		['specLangSpectate', 'util', [FormatUtil, ProcessTreeBuilder]]
 	];
@@ -646,6 +646,75 @@ Class of SpecUnitTest is MainTest{
 		Assert:isTrue(prov:lastAction == ProcessAction:KILL);
 		mini:applySnapshot(snap: ProcessDetailSnapshot(pid: 1, alive: false, sampledAtMs: 2000));
 		Assert:isTrue(exitedFlag);
+	}
+
+	## Verifies descendant `(+N)` badges and iterative subtree helpers in [ProcessTreeBuilder].
+	Function is testProcessTreeDescendantBadgesAndSubtree(){
+		local Array of ProcessInfo is procs: Array([
+			ProcessInfo(pid: 1, ppid: 0, name: 'root', user: 'alice', group: 'staff'),
+			ProcessInfo(pid: 10, ppid: 1, name: 'childA', user: 'alice', group: 'staff'),
+			ProcessInfo(pid: 11, ppid: 1, name: 'childB', user: 'alice', group: 'staff'),
+			ProcessInfo(pid: 20, ppid: 10, name: 'grandchild', user: 'alice', group: 'staff')
+		]);
+		local Array of TreeNode is roots: ProcessTreeBuilder:build(procs: procs);
+		Assert:areEqualInt(1, roots:length());
+		local TreeNode is root: roots:get(index: 0, default: TreeNode());
+		Assert:areEqualString('3', root:badgeText);
+		Assert:isTrue(root:badgeClickable);
+		local TreeNode is childA: root:children:get(index: 0, default: TreeNode());
+		Assert:areEqualString('1', childA:badgeText);
+		Assert:isTrue(childA:badgeClickable);
+		local TreeNode is childB: root:children:get(index: 1, default: TreeNode());
+		Assert:areEqualString('', childB:badgeText);
+		Assert:isFalse(childB:badgeClickable);
+		Assert:areEqualInt(2, ProcessTreeBuilder:countDirectChildren(procs: procs, pid: 1));
+		Assert:areEqualInt(4, ProcessTreeBuilder:collectSubtreePids(procs: procs, rootPid: 1):length());
+		Assert:areEqualInt(2, ProcessTreeBuilder:collectSubtreePids(procs: procs, rootPid: 10):length());
+		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs));
+		local [TableRow] is gRows: proc:processGridRows:current();
+		Assert:areEqualString('3', gRows:get(index: 0, default: TableRow()):badgeText);
+		Assert:isTrue(gRows:get(index: 0, default: TableRow()):badgeClickable);
+		Assert:areEqualString('1', gRows:get(index: 1, default: TableRow()):badgeText);
+		Assert:areEqualString('', gRows:get(index: 2, default: TableRow()):badgeText);
+	}
+
+	## Verifies group mini-monitor summation, card formatting, selection targeting, and exit fallback.
+	Function is testMiniMonitorGroupModeAndCardSelection(){
+		local Array of ProcessInfo is procs: Array([
+			ProcessInfo(pid: 1, ppid: 0, name: 'parent', user: 'alice', group: 'staff'),
+			ProcessInfo(pid: 12, ppid: 1, name: 'workerB', user: 'alice', group: 'staff'),
+			ProcessInfo(pid: 5, ppid: 1, name: 'workerA', user: 'alice', group: 'staff')
+		]);
+		local FakeProcessProvider is prov: (procs: procs);
+		local MiniMonitorCoordinator is mini: (
+			pid: 1, name: 'parent', provider: prov, user: 'alice', group: 'staff', ppid: 0, includeChildren: true
+		);
+		Assert:areEqualString('parent (1, +2)', mini:windowTitle());
+		local [MiniProcessCardRow] is cards: mini:detailCards:current();
+		Assert:areEqualInt(3, cards:length());
+		Assert:areEqualInt(1, cards:get(index: 0, default: MiniProcessCardRow()):pid);
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):selected);
+		Assert:areEqualInt(5, cards:get(index: 1, default: MiniProcessCardRow()):pid);
+		Assert:areEqualInt(12, cards:get(index: 2, default: MiniProcessCardRow()):pid);
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line1:contains(needle: 'Handles: 42'));
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line2:contains(needle: 'Children: 2'));
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line3:contains(needle: 'Path:'));
+		# Total handles summed across 3 processes (42 * 3 = 126)
+		Assert:areEqualString('126', mini:handlesLabel:current());
+		# Selecting child card routes actions to PID 5
+		mini:selectCardPid(pid: 5);
+		Assert:isTrue(mini:detailCards:current():get(index: 1, default: MiniProcessCardRow()):selected);
+		mini:terminateProcess();
+		Assert:areEqualInt(5, prov:lastActionPid);
+		# If PID 5 exits on next snapshot, selection falls back to root PID 1
+		local ProcessDetailSnapshot is nextRoot: (
+			pid: 1, alive: true, name: 'parent', user: 'alice', group: 'staff', isGroup: true,
+			children: Array([ProcessDetailSnapshot(pid: 12, alive: true, name: 'workerB', user: 'alice', group: 'staff', ppid: 1, handles: 10, sampledAtMs: 2000)]),
+			sampledAtMs: 2000
+		);
+		mini:applySnapshot(snap: nextRoot);
+		mini:pauseProcess();
+		Assert:areEqualInt(1, prov:lastActionPid);
 	}
 
 	## Verifies [ShellCoordinator] refresh callback invocation and invalid persisted setting fallbacks.

@@ -18,7 +18,7 @@ Class is Main{
 		]],
 		['specLangSpectate', 'model', [CoreCpuSnapshot, DiskSnapshot, NetworkSnapshot, ProcessDetailSnapshot, ProcessSnapshot]],
 		['specLangSpectate', 'util', [
-			AppConfigStore, MonitorIcons, SystemCoreCpuReader, SystemCpuFreqProvider, SystemCpuTempProvider,
+			AppConfigStore, FormatUtil, MonitorIcons, SystemCoreCpuReader, SystemCpuFreqProvider, SystemCpuTempProvider,
 			SystemDiskProvider, SystemGpuProvider, SystemMemoryProvider, SystemNetworkProvider, SystemProcessProvider
 		]],
 		['specLangSpectate', 'view', [AppView, MiniMonitorView]]
@@ -34,7 +34,7 @@ Class is Main{
 		>>Int<< is freqSnapQ,
 		>>NetworkSnapshot<< is netSnapQ,
 		>>ProcessDetailSnapshot<< is miniSnapQ,
-		Map[Int, MiniMonitorCoordinator] is miniCoords,
+		Map[String, MiniMonitorCoordinator] is miniCoords,
 		SystemProcessProvider is procProv,
 		ProcessCoordinator is procCoord,
 		DiskCoordinator is diskCoord,
@@ -75,19 +75,20 @@ Class is Main{
 		if { gotNet } then { sysNetCoord:applySnapshot(snap: latestNet); }
 		local MiniMonitorCoordinator is dummyMini: (pid: 0, name: '', provider: procProv);
 		miniSnapQ:drain(action: local Function(ProcessDetailSnapshot is ds){
-			if { miniCoords:has(key: ds:pid) } then {
-				local MiniMonitorCoordinator is mc: miniCoords:get(key: ds:pid, default: dummyMini);
+			local String is key: if({ ds:isGroup }, { "g:{{ds:pid}}" }, { "p:{{ds:pid}}" });
+			if { miniCoords:has(key: key) } then {
+				local MiniMonitorCoordinator is mc: miniCoords:get(key: key, default: dummyMini);
 				mc:applySnapshot(snap: ds);
 			}
 		});
 	}
 
-	local Function is removeMiniPid(SpinLock is lock, Array of Int is pids, Int is target){
+	local Function is removeMiniKey(SpinLock is lock, Array of String is keys, String is target){
 		lock:lock();
 		local Int is i: 0;
-		while { i < pids:length() } {
-			if { pids:get(index: i, default: 0) == target } then {
-				pids:removeAt(index: i);
+		while { i < keys:length() } {
+			if { keys:get(index: i, default: '') == target } then {
+				keys:removeAt(index: i);
 			} else {
 				i++;
 			}
@@ -97,20 +98,24 @@ Class is Main{
 
 	local Function is sampleMiniMonitors(
 		SpinLock is lock,
-		Array of Int is pids,
+		Array of String is keys,
 		SystemProcessProvider is procProv,
 		>>ProcessDetailSnapshot<< is miniSnapQ
 	){
-		local Array of Int is copy: Array();
+		local Array of String is copy: Array();
 		lock:lock();
-		times pids:length() { (Int is i)
-			copy:add(item: pids:get(index: i, default: 0));
+		times keys:length() { (Int is i)
+			copy:add(item: keys:get(index: i, default: ''));
 		}
 		lock:unlock();
 		times copy:length() { (Int is mi)
-			local Int is mp: copy:get(index: mi, default: 0);
-			if { mp > 0 } then {
-				miniSnapQ:push(item: MiniMonitorCoordinator:sampleSnapshot(provider: procProv, pid: mp, name: ''));
+			local String is k: copy:get(index: mi, default: '');
+			if { k:length() > 2 } then {
+				local Boolean is isGrp: k:startsWith(prefix: 'g:');
+				local Int is mp: FormatUtil:parsePid(raw: k:substring(start: 2, end: k:length()));
+				if { mp > 0 } then {
+					miniSnapQ:push(item: MiniMonitorCoordinator:sampleSnapshot(provider: procProv, pid: mp, name: '', includeChildren: isGrp));
+				}
 			}
 		}
 	}
@@ -196,67 +201,76 @@ Class is Main{
 		|Int| is currentRateMs,
 		ActivityCoordinator is actCoord,
 		SystemNetworkCoordinator is sysNetCoord,
-		Map[Int, MiniMonitorCoordinator] is miniCoords,
-		Map[Int, SuitSecondaryWindow] is miniWins,
+		Map[String, MiniMonitorCoordinator] is miniCoords,
+		Map[String, SuitSecondaryWindow] is miniWins,
 		SpinLock is miniPidsLock,
-		Array of Int is openMiniPids
+		Array of String is openMiniKeys
 	){
 		local SuitSecondaryWindow is dummyWin: ();
-		local Function is closeMini: local Function(Int is pid){
-			if { miniWins:has(key: pid) } then {
-				local SuitSecondaryWindow is sw: miniWins:get(key: pid, default: dummyWin);
-				miniWins:remove(key: pid);
+		local Function is closeMini: local Function(String is key){
+			if { miniWins:has(key: key) } then {
+				local SuitSecondaryWindow is sw: miniWins:get(key: key, default: dummyWin);
+				miniWins:remove(key: key);
 				app:closeSecondaryWindow(sec: sw);
 			}
-			miniCoords:remove(key: pid);
-			removeMiniPid(lock: miniPidsLock, pids: openMiniPids, target: pid);
+			miniCoords:remove(key: key);
+			removeMiniKey(lock: miniPidsLock, keys: openMiniKeys, target: key);
+		};
+		local Function is openMini: local Function(Int is pid, String is name, String is user, String is group, Int is ppid, Boolean is asGroup){
+			local String is key: if({ asGroup }, { "g:{{pid}}" }, { "p:{{pid}}" });
+			if { miniWins:has(key: key) } then { return; }
+			local MiniMonitorCoordinator is mc: (
+				pid: pid,
+				name: name,
+				provider: mainProcProv,
+				windowSec: store:loadChartWindowSec(),
+				refreshMs: currentRateMs:get(),
+				user: user,
+				group: group,
+				ppid: ppid,
+				includeChildren: asGroup,
+				onPinChanged: local Function(Boolean is isPinned){
+					if { miniWins:has(key: key) } then {
+						local SuitSecondaryWindow is sw: miniWins:get(key: key, default: dummyWin);
+						sw:setDecorated(enabled: !isPinned);
+						sw:setAlwaysOnTop(enabled: isPinned);
+						sw:setMoveLocked(locked: isPinned);
+					}
+				},
+				onOpacityChanged: local Function(Int is pct){
+					if { miniWins:has(key: key) } then {
+						miniWins:get(key: key, default: dummyWin):setOpacity(percent: pct);
+					}
+				},
+				onExited: local Function(){ closeMini(key); }
+			);
+			if { mc:hasExited() } then { return; }
+			local SuitSecondaryWindow is sec: app:openSecondaryWindow(
+				title: mc:windowTitle(),
+				width: 440,
+				height: 290,
+				decorated: true,
+				root: MiniMonitorView:build(mini: mc, activity: actCoord, sysNet: sysNetCoord),
+				onCloseRequest: local Function of Boolean(){
+					miniWins:remove(key: key);
+					miniCoords:remove(key: key);
+					removeMiniKey(lock: miniPidsLock, keys: openMiniKeys, target: key);
+					return true;
+				}
+			);
+			miniCoords:set(key: key, value: mc);
+			miniWins:set(key: key, value: sec);
+			miniPidsLock:lock();
+			openMiniKeys:add(item: key);
+			miniPidsLock:unlock();
 		};
 		return ProcessCoordinator(
 			processProvider: mainProcProv,
 			onOpenMiniMonitor: local Function(Int is pid, String is name, String is user, String is group, Int is ppid){
-				if { miniWins:has(key: pid) } then { return; }
-				local MiniMonitorCoordinator is mc: (
-					pid: pid,
-					name: name,
-					provider: mainProcProv,
-					windowSec: store:loadChartWindowSec(),
-					refreshMs: currentRateMs:get(),
-					user: user,
-					group: group,
-					ppid: ppid,
-					onPinChanged: local Function(Boolean is isPinned){
-						if { miniWins:has(key: pid) } then {
-							local SuitSecondaryWindow is sw: miniWins:get(key: pid, default: dummyWin);
-							sw:setDecorated(enabled: !isPinned);
-							sw:setAlwaysOnTop(enabled: isPinned);
-							sw:setMoveLocked(locked: isPinned);
-						}
-					},
-					onOpacityChanged: local Function(Int is pct){
-						if { miniWins:has(key: pid) } then {
-							miniWins:get(key: pid, default: dummyWin):setOpacity(percent: pct);
-						}
-					},
-					onExited: local Function(){ closeMini(pid); }
-				);
-				local SuitSecondaryWindow is sec: app:openSecondaryWindow(
-					title: mc:windowTitle(),
-					width: 440,
-					height: 290,
-					decorated: true,
-					root: MiniMonitorView:build(mini: mc, activity: actCoord, sysNet: sysNetCoord),
-					onCloseRequest: local Function of Boolean(){
-						miniWins:remove(key: pid);
-						miniCoords:remove(key: pid);
-						removeMiniPid(lock: miniPidsLock, pids: openMiniPids, target: pid);
-						return true;
-					}
-				);
-				miniCoords:set(key: pid, value: mc);
-				miniWins:set(key: pid, value: sec);
-				miniPidsLock:lock();
-				openMiniPids:add(item: pid);
-				miniPidsLock:unlock();
+				openMini(pid, name, user, group, ppid, false);
+			},
+			onOpenGroupMiniMonitor: local Function(Int is pid, String is name, String is user, String is group, Int is ppid){
+				openMini(pid, name, user, group, ppid, true);
 			}
 		);
 	}
@@ -279,10 +293,10 @@ Class is Main{
 		local >>Int<< is freqSnapQ: ();
 		local >>NetworkSnapshot<< is netSnapQ: ();
 		local >>ProcessDetailSnapshot<< is miniSnapQ: ();
-		local Map[Int, MiniMonitorCoordinator] is miniCoords: Map();
-		local Map[Int, SuitSecondaryWindow] is miniWins: Map();
+		local Map[String, MiniMonitorCoordinator] is miniCoords: Map();
+		local Map[String, SuitSecondaryWindow] is miniWins: Map();
 		local SpinLock is miniPidsLock: ();
-		local Array of Int is openMiniPids: Array();
+		local Array of String is openMiniKeys: Array();
 
 		local AppConfigStore is store: ();
 		local Int is initialRateMs: store:loadRefreshRateMs();
@@ -310,9 +324,9 @@ Class is Main{
 				currentRateMs:set(value: nextMs);
 				actCoord:setRefreshMs(ms: nextMs);
 				sysNetCoord:setRefreshMs(ms: nextMs);
-				local Array of Int is ks: miniCoords:keys();
+				local Array of String is ks: miniCoords:keys();
 				times ks:length() { (Int is i)
-					local Int is k: ks:get(index: i, default: 0);
+					local String is k: ks:get(index: i, default: '');
 					if { miniCoords:has(key: k) } then {
 						miniCoords:get(key: k, default: dummyCoord):setRefreshMs(ms: nextMs);
 					}
@@ -329,7 +343,7 @@ Class is Main{
 			miniCoords: miniCoords,
 			miniWins: miniWins,
 			miniPidsLock: miniPidsLock,
-			openMiniPids: openMiniPids
+			openMiniKeys: openMiniKeys
 		);
 		local DiskCoordinator is diskCoord: (diskProvider: SystemDiskProvider());
 		currentRateMs:set(value: shell:refreshRateMs());
@@ -370,7 +384,7 @@ Class is Main{
 					tempSnapQ:push(item: tempProv:sampleC());
 					freqSnapQ:push(item: freqProv:sampleMhz());
 					netSnapQ:push(item: SystemNetworkCoordinator:sampleSnapshot(provider: netProv));
-					sampleMiniMonitors(lock: miniPidsLock, pids: openMiniPids, procProv: procProv, miniSnapQ: miniSnapQ);
+					sampleMiniMonitors(lock: miniPidsLock, keys: openMiniKeys, procProv: procProv, miniSnapQ: miniSnapQ);
 					app:requestUiRedraw();
 				});
 				activeTimerId:set(value: nextId);

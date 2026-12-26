@@ -31,7 +31,8 @@ Class is ProcessGridView{
 			sortable: true,
 			autoSort: true,
 			onSelectKey: proc:onGridKeySelect,
-			onActivateKey: proc:onGridKeyOpen
+			onActivateKey: proc:onGridKeyOpen,
+			onBadgeClickKey: proc:onGridKeyBadgeClick
 		);
 		local Node is stacked: ZStack(
 			children: Array([

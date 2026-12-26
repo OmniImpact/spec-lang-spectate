@@ -7,7 +7,8 @@ Interface is IMiniMonitorCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'chart', ChartSeries],
-		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]],
+		['specLangSpectate', 'model', MiniProcessCardRow]
 	];
 
 	## Returns the window title (`"<name> (<pid>)"`).
@@ -108,7 +109,13 @@ Interface is IMiniMonitorCoordinator{
 	## Applies a new window opacity percentage (`20.0..100.0`).
 	Function is onOpacityChange(Float is pct);
 
-	## Dispatches process-control actions on the monitored PID.
+	## Emits formatted process detail cards for the vertically scrollable Manage tab.
+	ListEmitter of MiniProcessCardRow is detailCards;
+
+	## Selects the process card PID targeted by the Manage action bar.
+	Function is selectCardPid(Int is pid);
+
+	## Dispatches process-control actions on the selected process card PID.
 	Function is pauseProcess();
 	Function is resumeProcess();
 	Function is interruptProcess();

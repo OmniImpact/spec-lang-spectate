@@ -49,17 +49,21 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	local Int is pendingPid: -1;
 	local [ProcessAction] is cachedSupportedActions: [];
 	local Function(Int, String, String, String, Int) is onOpenMiniMonitor: local Function(Int is _p, String is _n, String is _u, String is _g, Int is _pp){};
+	local Function(Int, String, String, String, Int) is onOpenGroupMiniMonitor: local Function(Int is _p, String is _n, String is _u, String is _g, Int is _pp){};
 
 	## Initializes [ProcessCoordinator] with [processProvider] and populates initial process views.
 	##
 	## @param processProvider: Outbound process enumeration and signaling port.
 	## @param onOpenMiniMonitor: Optional callback invoked when a process row is opened for mini-monitoring.
+	## @param onOpenGroupMiniMonitor: Optional callback invoked when a non-leaf `(+N)` badge is clicked.
 	replace Function is init(
 		IProcessProvider is processProvider,
-		Function(Int, String, String, String, Int) is onOpenMiniMonitor: local Function(Int is _p, String is _n, String is _u, String is _g, Int is _pp){}
+		Function(Int, String, String, String, Int) is onOpenMiniMonitor: local Function(Int is _p, String is _n, String is _u, String is _g, Int is _pp){},
+		Function(Int, String, String, String, Int) is onOpenGroupMiniMonitor: local Function(Int is _p, String is _n, String is _u, String is _g, Int is _pp){}
 	){
 		:processProvider: processProvider;
 		:onOpenMiniMonitor: onOpenMiniMonitor;
+		:onOpenGroupMiniMonitor: onOpenGroupMiniMonitor;
 		selfPid: processProvider:selfPid();
 		currentUser: processProvider:currentUser();
 		local Int is detectedCores: processProvider:threadCount();
@@ -169,11 +173,11 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		local Boolean is showAll: activeFilter == ProcessFilter:SYSTEM_PROCESSES || currentUser:length() == 0;
 		local String is query: searchQuery:current();
 		local Array of ProcessInfo is filteredProcs: Array();
+		local Array of Int is filteredMemKb: Array();
+		local Map[String, Boolean] is inspectMap: Map();
 		local Int is scopeCount: 0;
 		local Int is totalCpuTenths: 0;
 		local Int is totalMemKb: 0;
-		local [TableRow] is gridRows: [];
-		local Map[String, Boolean] is inspectMap: Map();
 		times lastSnap:procs:length() { (Int is i)
 			local ProcessInfo is p: lastSnap:procs:get(index: i);
 			local Boolean is scopeOk: showAll || p:user == currentUser;
@@ -187,21 +191,35 @@ Class of IProcessCoordinator is ProcessCoordinator{
 				totalMemKb: totalMemKb + curMemKb;
 				if { ProcessMatcher:matches(proc: p, query: query) } then {
 					filteredProcs:add(item: p);
+					filteredMemKb:add(item: curMemKb);
 					inspectMap:set(key: pidKey, value: canOpen);
-					local String is cpuStr: "{{FormatUtil:formatTenths(tenths: cpuTenths)}}%";
-					local String is memStr: FormatUtil:formatMemoryKb(kb: curMemKb);
-					gridRows:push(item: TableRow(
-						cells: Array([pidKey, p:name, p:user, p:group, p:ppid as String, cpuStr, memStr]),
-						sortNums: Array([p:pid, 0, 0, 0, p:ppid, cpuTenths, curMemKb]),
-						hasSortNum: Array([true, false, false, false, true, true, true]),
-						rowTintKind: rowTintForLoad(level: cpuLoadLevel(cpuTenths: cpuTenths)),
-						rowKey: pidKey,
-						canActivate: canOpen
-					));
 				}
 			}
 		}
 		local Array of TreeNode is roots: ProcessTreeBuilder:build(procs: filteredProcs, collapsedIds: collapsedIds, inspectableByPid: inspectMap);
+		local Map[String, Int] is descById: ProcessTreeBuilder:descendantCounts(roots: roots);
+		local [TableRow] is gridRows: [];
+		times filteredProcs:length() { (Int is i)
+			local ProcessInfo is p: filteredProcs:get(index: i);
+			local String is pidKey: p:pid as String;
+			local Int is curMemKb: filteredMemKb:get(index: i, default: 0);
+			local Int is cpuTenths: lastCpuTenthsByPid:get(key: pidKey, default: 0);
+			local Boolean is canOpen: inspectMap:get(key: pidKey, default: false);
+			local Int is desc: descById:get(key: pidKey, default: 0);
+			local String is bText: if({ desc > 0 }, { "{{desc}}" }, { '' });
+			local String is cpuStr: "{{FormatUtil:formatTenths(tenths: cpuTenths)}}%";
+			local String is memStr: FormatUtil:formatMemoryKb(kb: curMemKb);
+			gridRows:push(item: TableRow(
+				cells: Array([pidKey, p:name, p:user, p:group, p:ppid as String, cpuStr, memStr]),
+				sortNums: Array([p:pid, 0, 0, 0, p:ppid, cpuTenths, curMemKb]),
+				hasSortNum: Array([true, false, false, false, true, true, true]),
+				rowTintKind: rowTintForLoad(level: cpuLoadLevel(cpuTenths: cpuTenths)),
+				rowKey: pidKey,
+				canActivate: canOpen,
+				badgeText: bText,
+				badgeClickable: desc > 0 && canOpen
+			));
+		}
 		local [TreeNode] is rootList: [];
 		roots:each(action: local Function(TreeNode is n){
 			rootList:push(item: n);
@@ -260,7 +278,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		selectedPid:emit(value: FormatUtil:parsePid(raw: node:id));
 	}
 
-	local Function is openMiniForPid(Int is pid, String is fallbackName: ''){
+	local Function is openMiniForPid(Int is pid, String is fallbackName: '', Boolean is asGroup: false){
 		if { pid <= 0 } then { return; }
 		local String is name: fallbackName;
 		local String is user: '';
@@ -275,8 +293,13 @@ Class of IProcessCoordinator is ProcessCoordinator{
 				ppid: p:ppid;
 			}
 		}
-		local Function(Int, String, String, String, Int) is cb: onOpenMiniMonitor;
-		cb(pid, name, user, group, ppid);
+		if { asGroup } then {
+			local Function(Int, String, String, String, Int) is cb: onOpenGroupMiniMonitor;
+			cb(pid, name, user, group, ppid);
+		} else {
+			local Function(Int, String, String, String, Int) is cb: onOpenMiniMonitor;
+			cb(pid, name, user, group, ppid);
+		}
 	}
 
 	replace Function is onTreeNodeOpen(TreeNode is node){
@@ -284,8 +307,19 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		openMiniForPid(pid: FormatUtil:parsePid(raw: node:id), fallbackName: node:label);
 	}
 
+	replace Function is onTreeBadgeClick(TreeNode is node){
+		if { !node:canActivate } then { return; }
+		openMiniForPid(pid: FormatUtil:parsePid(raw: node:id), fallbackName: node:label, asGroup: true);
+	}
+
 	replace Function is onGridKeyOpen(String is key){
 		openMiniForPid(pid: FormatUtil:parsePid(raw: key));
+	}
+
+	replace Function is onGridKeyBadgeClick(String is key){
+		local Int is pid: FormatUtil:parsePid(raw: key);
+		if { pid <= 0 || !processProvider:canInspectPid(pid: pid) } then { return; }
+		openMiniForPid(pid: pid, asGroup: true);
 	}
 
 	replace Function is onGridKeySelect(String is key){

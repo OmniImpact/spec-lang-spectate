@@ -42,4 +42,26 @@ Class is IconButton{
 			)
 		);
 	}
+
+	## Returns a compact icon-only clickable button with [svg], [tooltip], [visible], and [onClick].
+	##
+	## @param svg: Static SVG markup or reactive [TextEmitter] for the button icon.
+	## @param tooltip: Hover tooltip string.
+	## @param onClick: Click callback (typically a Coordinator method reference).
+	## @param visible: Static visibility flag or reactive [BoolEmitter] (defaults to `true`).
+	## @return: Configured icon-only [Node] for compact action bars.
+	held Function of Node is makeIconOnly(
+		String | TextEmitter is svg,
+		String is tooltip,
+		Function() is onClick,
+		Boolean | BoolEmitter is visible: true
+	){
+		return Clickable(
+			compact: true,
+			tooltip: tooltip,
+			visible: visible,
+			onClick: onClick,
+			child: ImageSvg(svg: svg, widthPt: 13.0, heightPt: 13.0, useTint: true) as Node
+		);
+	}
 }

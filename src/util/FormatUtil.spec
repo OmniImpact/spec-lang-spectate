@@ -86,6 +86,28 @@ Class is FormatUtil{
 		return "{{FormatUtil:formatTenths(tenths: tenths)}} MB/s";
 	}
 
+	## Parses a signed decimal integer string (trimming surrounding whitespace).
+	##
+	## @param s: Raw numeric token (e.g. POSIX/macOS nice value `'-5'`).
+	## @return: Parsed signed integer, or `0` if empty or non-numeric.
+	held Function of Int is parseInt(String is s){
+		local String is trimmed: s:trim();
+		local Int is n: trimmed:length();
+		if { n == 0 } then { return 0; }
+		local Boolean is neg: trimmed:startsWith(prefix: '-');
+		local Int is start: if({ neg }, { 1 }, { 0 });
+		local Int is val: 0;
+		local Int is i: start;
+		while { i < n } {
+			local Int is b: trimmed:byteAt(index: i, default: 0);
+			if { b >= 48 && b <= 57 } then {
+				val: val * 10 + (b - 48);
+			}
+			i++;
+		}
+		return if({ neg }, { -val }, { val });
+	}
+
 	## Parses an unsigned decimal integer string, ignoring non-digit characters.
 	##
 	## @param s: Raw text token (e.g. from `/proc/stat`).

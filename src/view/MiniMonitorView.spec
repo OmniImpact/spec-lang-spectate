@@ -8,11 +8,13 @@ Class is MiniMonitorView{
 	merge [[String]] is using: [
 		['base', 'chart', [ChartSeries, IChartLayer]],
 		['base', 'chart', 'layer', 'graph', LineOverlapMode],
-		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter, TextEmitter]],
-		['base', 'stitch', [Bar, Chart, Clickable, GridLayer, GroupBox, ImageSvg, Label, LineLayer, Panel, Slider, TabContainer]],
+		['base', 'scrap', [ScrollView, Tooltip]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter]],
+		['base', 'stitch', [Bar, Chart, Clickable, GridLayer, GroupBox, ImageSvg, Label, LineLayer, ListColumn, Panel, Slider, TabContainer]],
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row, ZStack]],
+		['base', 'suit', 'layout', [Column, Node, Padding, Row, ZStack]],
 		['specLangSpectate', 'coordinator', 'interfaces', [IActivityCoordinator, IMiniMonitorCoordinator, ISystemNetworkCoordinator]],
+		['specLangSpectate', 'model', MiniProcessCardRow],
 		['specLangSpectate', 'util', MonitorLabels],
 		['specLangSpectate', 'view', IconButton]
 	];
@@ -110,59 +112,57 @@ Class is MiniMonitorView{
 		);
 	}
 
-	local held Function of Node is kvRow(String is keyText, TextEmitter is valEm){
-		return Row(
-			gapPt: 6.0,
-			crossAlign: Align:CENTER,
-			children: Array([
-				Label(text: keyText, bold: true, muted: true, sizeMultiplier: 0.88) as Node,
-				Label(text: valEm, sizeMultiplier: 0.88) as Node
-			])
+	local held Function of Node is buildProcessCard(MiniProcessCardRow is card, Function(Int) is onSelect){
+		return Clickable(
+			compact: true,
+			expand: true,
+			alignStart: true,
+			selected: card:selected,
+			padXPt: 8.0,
+			padYPt: 5.0,
+			onClick: local Function(){ onSelect(card:pid); },
+			child: Column(
+				gapPt: 2.0,
+				children: Array([
+					Label(text: card:title, bold: true, sizeMultiplier: 0.90) as Node,
+					Label(text: card:line1, sizeMultiplier: 0.85) as Node,
+					Label(text: card:line2, sizeMultiplier: 0.85) as Node,
+					Label(text: card:line3, sizeMultiplier: 0.82, muted: true, wrap: true) as Node
+				])
+			) as Node
 		);
 	}
 
 	local held Function of Node is manageTab(IMiniMonitorCoordinator is mini){
-		local Node is infoCol: Column(
-			gapPt: 3.0,
-			children: Array([
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PID, valEm: mini:pidLabel),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PPID, valEm: mini:ppidLabel),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_USER_GROUP, valEm: mini:userGroupLabel),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_HANDLES, valEm: mini:handlesLabel),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PRIORITY, valEm: mini:priorityLabel),
-				MiniMonitorView:kvRow(keyText: MonitorLabels:KEY_PATH, valEm: mini:exePathLabel)
-			])
+		local Function(Int) is selectFn: mini:selectCardPid;
+		local ListColumn of MiniProcessCardRow is cardsCol: (
+			items: mini:detailCards,
+			gapPt: 6.0,
+			itemBuilder: local Function of Node(MiniProcessCardRow is card){
+				return MiniMonitorView:buildProcessCard(card: card, onSelect: selectFn);
+			}
 		);
+		local Node is scroll: ScrollView(
+			child: Padding(left: 6.0, right: 6.0, top: 6.0, bottom: 6.0, child: cardsCol as Node) as Node,
+			horizontal: false,
+			compact: true
+		);
+		local Node is framedScroll: Panel(paddingPt: 0.0, child: scroll);
 		local Node is actions: Bar(
 			centerWidgets: Array([
-				IconButton:make(svg: mini:pauseIcon(), label: MonitorLabels:PAUSE, tooltip: MonitorLabels:PAUSE, visible: mini:canPause(), onClick: mini:pauseProcess),
-				IconButton:make(svg: mini:resumeIcon(), label: MonitorLabels:RESUME, tooltip: MonitorLabels:RESUME, visible: mini:canResume(), onClick: mini:resumeProcess),
-				IconButton:make(
-					svg: mini:interruptIcon(),
-					label: MonitorLabels:INTERRUPT,
-					tooltip: MonitorLabels:INTERRUPT,
-					visible: mini:canInterrupt(),
-					onClick: mini:interruptProcess
-				),
-				IconButton:make(svg: mini:reloadIcon(), label: MonitorLabels:RELOAD, tooltip: MonitorLabels:RELOAD, visible: mini:canReload(), onClick: mini:reloadProcess),
-				IconButton:make(
-					svg: mini:terminateIcon(),
-					label: MonitorLabels:TERMINATE,
-					tooltip: MonitorLabels:TERMINATE,
-					visible: mini:canTerminate(),
-					onClick: mini:terminateProcess
-				),
-				IconButton:make(svg: mini:killIcon(), label: MonitorLabels:KILL, tooltip: MonitorLabels:KILL, visible: mini:canKill(), onClick: mini:killProcess)
+				IconButton:makeIconOnly(svg: mini:pauseIcon(), tooltip: MonitorLabels:PAUSE, visible: mini:canPause(), onClick: mini:pauseProcess),
+				IconButton:makeIconOnly(svg: mini:resumeIcon(), tooltip: MonitorLabels:RESUME, visible: mini:canResume(), onClick: mini:resumeProcess),
+				IconButton:makeIconOnly(svg: mini:interruptIcon(), tooltip: MonitorLabels:INTERRUPT, visible: mini:canInterrupt(), onClick: mini:interruptProcess),
+				IconButton:makeIconOnly(svg: mini:reloadIcon(), tooltip: MonitorLabels:RELOAD, visible: mini:canReload(), onClick: mini:reloadProcess),
+				IconButton:makeIconOnly(svg: mini:terminateIcon(), tooltip: MonitorLabels:TERMINATE, visible: mini:canTerminate(), onClick: mini:terminateProcess),
+				IconButton:makeIconOnly(svg: mini:killIcon(), tooltip: MonitorLabels:KILL, visible: mini:canKill(), onClick: mini:killProcess)
 			]),
 			drawTopBorder: true,
 			drawBottomBorder: false
 		);
 		return Column(
 			flexFlags: Array([true, false]),
-			children: Array([
-				Padding(left: 8.0, right: 8.0, top: 6.0, bottom: 6.0, child: GroupBox(title: MonitorLabels:DETAILS, paddingPt: 8.0, child: infoCol) as Node) as Node,
-				actions
-			])
+			children: Array([framedScroll, actions])
 		);
 	}
 
@@ -223,6 +223,9 @@ Class is MiniMonitorView{
 			flexFlags: Array([false, false, true]),
 			children: Array([pinRow, popRow, Label(text: '') as Node])
 		);
-		return ZStack(children: Array([tabs as Node, topRightPin]));
+		local Node is rootStack: ZStack(children: Array([tabs as Node, topRightPin]));
+		local Tooltip is tipOverlay: ();
+		tipOverlay:setTarget(root: rootStack);
+		return ZStack(children: Array([rootStack, tipOverlay as Node]));
 	}
 }
