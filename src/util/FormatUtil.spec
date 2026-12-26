@@ -64,12 +64,15 @@ Class is FormatUtil{
 		return "{{secs}}s";
 	}
 
-	## Formats [kb] (KiB) as `'X.Y MB'` when `>= 1024`, otherwise `'X KB'`.
+	## Formats [kb] (KiB) as `'X.Y GB'` when `>= 1048576`, `'X.Y MB'` when `>= 1024`, otherwise `'X KB'`.
 	##
 	## @param kb: Size in KiB.
 	## @return: Formatted memory string (`'0 KB'` when `<= 0`).
 	held Function of String is formatMemoryKb(Int is kb){
 		if { kb <= 0 } then { return '0 KB'; }
+		if { kb >= 1048576 } then {
+			return FormatUtil:formatGbFromKb(kb: kb);
+		}
 		if { kb >= 1024 } then {
 			local Int is mb: kb / 1024;
 			local Int is tenths: ((kb % 1024) * 10) / 1024;

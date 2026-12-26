@@ -35,7 +35,8 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 	replace FloatEmitter is opacityPct: (initial: 100.0);
 	replace ListEmitter of ChartSeries is cpuSeries: ();
 	replace ListEmitter of ChartSeries is memSeries: ();
-	replace FloatEmitter is memMaxMb: (initial: 64.0);
+	replace FloatEmitter is memMax: (initial: 64.0);
+	replace TextEmitter is memUnit: (initial: ' MB');
 	replace ListEmitter of ChartSeries is gpuSeries: ();
 	replace ListEmitter of ChartSeries is netSeries: ();
 	replace ListEmitter of ChartSeries is ioSeries: ();
@@ -280,6 +281,14 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 		return m;
 	}
 
+	local Function of Array of Float is scaleArray(Array of Float is src, Float is divisor){
+		local Array of Float is out: Array();
+		times src:length() { (Int is i)
+			out:add(item: src:get(index: i, default: 0.0) / divisor);
+		}
+		return out;
+	}
+
 	local Function is publishCharts(){
 		cpuSeries:emit(value: [ChartSeries(
 			name: MonitorLabels:CPU,
@@ -289,10 +298,13 @@ Class of IMiniMonitorCoordinator is MiniMonitorCoordinator{
 			strokeWidthPt: 1.5
 		)]);
 		local Float is memPeak: maxIn(arr: memHist, floorVal: 1.0);
-		memMaxMb:emit(value: memPeak * 1.2);
+		local Float is memCeilMb: memPeak * 1.2;
+		local Boolean is useGb: memCeilMb >= 1024.0;
+		memUnit:emit(value: if({ useGb }, { ' GB' }, { ' MB' }));
+		memMax:emit(value: if({ useGb }, { memCeilMb / 1024.0 }, { memCeilMb }));
 		memSeries:emit(value: [ChartSeries(
 			name: MonitorLabels:MEM,
-			values: copyArray(src: memHist),
+			values: if({ useGb }, { scaleArray(src: memHist, divisor: 1024.0) }, { copyArray(src: memHist) }),
 			color: ChartColor:PASSIVE,
 			fillAlpha: 64,
 			strokeWidthPt: 1.5

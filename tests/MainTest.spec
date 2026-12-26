@@ -196,7 +196,7 @@ Class of SpecUnitTest is MainTest{
 		Assert:isFalse(refreshed:expanded);
 		local TableRow is tr0: proc:processGridRows:current():get(index: 0, default: TableRow());
 		Assert:areEqualString('25.0%', tr0:cells:get(index: 5, default: ''));
-		Assert:areEqualString('1024.0 MB', tr0:cells:get(index: 6, default: ''));
+		Assert:areEqualString('1.0 GB', tr0:cells:get(index: 6, default: ''));
 		Assert:areEqualInt(250, tr0:sortNums:get(index: 5, default: 0));
 		Assert:areEqualInt(1048576, tr0:sortNums:get(index: 6, default: 0));
 		Assert:areEqualInt(-1, tr0:rowTintKind);
@@ -521,6 +521,9 @@ Class of SpecUnitTest is MainTest{
 
 		Assert:areEqualString('0.0', FormatUtil:formatTenths(tenths: -5));
 		Assert:areEqualString('512 KB', FormatUtil:formatMemoryKb(kb: 512));
+		Assert:areEqualString('1.5 MB', FormatUtil:formatMemoryKb(kb: 1536));
+		Assert:areEqualString('1.0 GB', FormatUtil:formatMemoryKb(kb: 1048576));
+		Assert:areEqualString('2.0 GB', FormatUtil:formatMemoryKb(kb: 2122137));
 		Assert:areEqualInt(-1, FormatUtil:parsePositiveInt(raw: '0'));
 		Assert:areEqualInt(-1, FormatUtil:parsePositiveInt(raw: 'abc'));
 		Assert:areEqualInt(45, FormatUtil:parsePositiveInt(raw: ' 45 '));

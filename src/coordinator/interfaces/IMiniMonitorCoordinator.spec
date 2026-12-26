@@ -38,11 +38,14 @@ Interface is IMiniMonitorCoordinator{
 	## Emits CPU% series for the Status tab.
 	ListEmitter of ChartSeries is cpuSeries;
 
-	## Emits Memory MB series for the Status tab.
+	## Emits Memory series for the Status tab (scaled in MB or GB to match [memUnit]).
 	ListEmitter of ChartSeries is memSeries;
 
-	## Emits the Memory chart Y ceiling in MB.
-	FloatEmitter is memMaxMb;
+	## Emits the Memory chart Y ceiling (in MB or GB to match [memUnit]).
+	FloatEmitter is memMax;
+
+	## Emits the Memory chart unit suffix (`' MB'` or `' GB'`).
+	TextEmitter is memUnit;
 
 	## Emits GPU% series for the Status tab.
 	ListEmitter of ChartSeries is gpuSeries;

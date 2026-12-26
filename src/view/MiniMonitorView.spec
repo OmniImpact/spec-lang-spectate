@@ -9,7 +9,7 @@ Class is MiniMonitorView{
 		['base', 'chart', [ChartSeries, IChartLayer]],
 		['base', 'chart', 'layer', 'graph', LineOverlapMode],
 		['base', 'scrap', [ScrollView, Tooltip]],
-		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter, TextEmitter]],
 		['base', 'stitch', [Bar, Chart, Clickable, GridLayer, GroupBox, ImageSvg, Label, LineLayer, ListColumn, Panel, Slider, TabContainer]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, Node, Padding, Row, ZStack]],
@@ -22,8 +22,9 @@ Class is MiniMonitorView{
 	local held Function of Node is miniChart(
 		ListEmitter of ChartSeries is series,
 		Float | FloatEmitter is maxY,
-		String is unitSuffix,
+		String | TextEmitter is unitSuffix,
 		Float is padLeft,
+		String is tooltipUnitSuffix: '',
 		Int is fillAlpha: 64,
 		Boolean | BoolEmitter is visible: true
 	){
@@ -34,7 +35,7 @@ Class is MiniMonitorView{
 					series: series,
 					useSeriesColor: true,
 					fillAlpha: fillAlpha,
-					unitSuffix: unitSuffix,
+					unitSuffix: tooltipUnitSuffix,
 					overlapMode: LineOverlapMode:BLEND
 				) as IChartLayer
 			]),
@@ -62,12 +63,12 @@ Class is MiniMonitorView{
 				GroupBox(
 					title: mini:cpuTitle,
 					paddingPt: 4.0,
-					child: MiniMonitorView:miniChart(series: mini:cpuSeries, maxY: 100.0, unitSuffix: '%', padLeft: 30.0)
+					child: MiniMonitorView:miniChart(series: mini:cpuSeries, maxY: 100.0, unitSuffix: '%', padLeft: 30.0, tooltipUnitSuffix: '%')
 				),
 				GroupBox(
 					title: mini:memTitle,
 					paddingPt: 4.0,
-					child: MiniMonitorView:miniChart(series: mini:memSeries, maxY: mini:memMaxMb, unitSuffix: ' MB', padLeft: 38.0)
+					child: MiniMonitorView:miniChart(series: mini:memSeries, maxY: mini:memMax, unitSuffix: mini:memUnit, padLeft: 44.0)
 				),
 				GroupBox(
 					title: MonitorLabels:IO_RATE,
@@ -77,8 +78,8 @@ Class is MiniMonitorView{
 			])
 		);
 		local Node is gpuBody: ZStack(children: Array([
-			MiniMonitorView:miniChart(series: mini:gpuSeries, maxY: 100.0, unitSuffix: '%', padLeft: 28.0, visible: mini:hasGpu),
-			MiniMonitorView:miniChart(series: activity:gpuUsageSeries, maxY: 100.0, unitSuffix: '%', padLeft: 28.0, visible: mini:noGpu)
+			MiniMonitorView:miniChart(series: mini:gpuSeries, maxY: 100.0, unitSuffix: '%', padLeft: 28.0, tooltipUnitSuffix: '%', visible: mini:hasGpu),
+			MiniMonitorView:miniChart(series: activity:gpuUsageSeries, maxY: 100.0, unitSuffix: '%', padLeft: 28.0, tooltipUnitSuffix: '%', visible: mini:noGpu)
 		]));
 		local Node is gpuMemBody: MiniMonitorView:miniChart(
 			series: activity:gpuMemorySeries,
