@@ -100,7 +100,9 @@ jobs:
             spec-lang/bin/specbuild${{ matrix.bin_ext }}
             spec-lang/bin/speclint${{ matrix.bin_ext }}
             spec-lang/bin/specunit${{ matrix.bin_ext }}
-          key: spec-lang-toolchain-${{ matrix.name }}-${{ steps.pin.outputs.sha }}
+            spec-lang/bin/specinstall-helper${{ matrix.bin_ext }}
+            spec-lang/bin/specinstaller${{ matrix.bin_ext }}
+          key: spec-lang-toolchain-v2-${{ matrix.name }}-${{ steps.pin.outputs.sha }}
 
       - name: Bootstrap spec-lang
         if: steps.cache-toolchain.outputs.cache-hit != 'true'
@@ -132,6 +134,8 @@ jobs:
           fi
           "bin/specbuild${ext}" utilities/speclint/speclint.json
           "bin/specbuild${ext}" utilities/specunit/specunit.json
+          "bin/specbuild${ext}" utilities/specinstall-helper/specinstall-helper.json
+          "bin/specbuild${ext}" utilities/specinstaller/specinstaller.json
 
       - name: Lint Spectate
         working-directory: spec-lang-spectate
@@ -149,21 +153,26 @@ jobs:
           ext="${{ matrix.bin_ext }}"
           "../spec-lang/bin/specunit${ext}" -s "../spec-lang/bin/spec${ext}" -S src -t tests -g specLangSpectate
 
-      - name: Build Spectate
+      - name: Build Spectate and installer
         working-directory: spec-lang-spectate
         run: |
           ext="${{ matrix.bin_ext }}"
-          "../spec-lang/bin/specbuild${ext}" -c spec-lang-spectate.json build
+          "../spec-lang/bin/specbuild${ext}" -c spec-lang-spectate.json --installer
 
-      - name: Package artifact (tar.gz)
+      - name: Package artifacts (tar.gz)
         if: matrix.archive_ext == 'tar.gz'
         working-directory: spec-lang-spectate
         run: |
           mkdir -p dist
           tag="${GITHUB_REF_NAME:-dev}"
           tar -czf "dist/spectate-${tag}-${{ matrix.name }}.tar.gz" -C bin spectate
+          if [ -d "bin/spectate-installer.app" ]; then
+            tar -czf "dist/spectate-installer-${tag}-${{ matrix.name }}.tar.gz" -C bin spectate-installer.app
+          else
+            tar -czf "dist/spectate-installer-${tag}-${{ matrix.name }}.tar.gz" -C bin spectate-installer
+          fi
 
-      - name: Package artifact (zip)
+      - name: Package artifacts (zip)
         if: matrix.archive_ext == 'zip'
         shell: pwsh
         working-directory: spec-lang-spectate
@@ -171,6 +180,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "dev" }
           Compress-Archive -Path "bin/spectate.exe" -DestinationPath "dist/spectate-$tag-${{ matrix.name }}.zip" -Force
+          Compress-Archive -Path "bin/spectate-installer.exe" -DestinationPath "dist/spectate-installer-$tag-${{ matrix.name }}.zip" -Force
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
