@@ -6,8 +6,8 @@ Interface is IShellCoordinator{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', ThemePreset],
-		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, StringListEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, StringListEmitter, TextEmitter]],
+		['specLangSpectate', 'model', AppTheme]
 	];
 
 	## Emits the ordered titles for the top-level tabs.
@@ -23,21 +23,16 @@ Interface is IShellCoordinator{
 	IntEmitter is refreshRateIndex;
 
 	## Returns the active refresh interval in milliseconds.
-	##
-	## @return: Refresh interval in milliseconds.
 	Function of Int is refreshRateMs();
 
-	## Emits the active [ThemePreset] (`LIGHT` or `DARK`).
-	EnumEmitter of ThemePreset is themePreset;
+	## Emits the active [AppTheme] (`LIGHT` or `DARK`).
+	EnumEmitter of AppTheme is theme;
 
 	## Emits the label shown on the theme toggle button (`'Light'` or `'Dark'`).
 	TextEmitter is themeLabel;
 
-	## Emits `true` when the active theme is dark.
-	BoolEmitter is isDarkTheme;
-
-	## Emits `true` when the active theme is light.
-	BoolEmitter is isLightTheme;
+	## Emits the active theme icon SVG markup (sun or moon).
+	TextEmitter is themeIcon;
 
 	## Emits whether the About dialog is open.
 	BoolEmitter is aboutOpen;
@@ -45,42 +40,21 @@ Interface is IShellCoordinator{
 	## Emits context-sensitive keyboard shortcut hints for the currently active tab.
 	TextEmitter is shortcutHint;
 
-	## Returns the pre-loaded SVG markup for the light-theme sun icon.
-	##
-	## @return: SVG source string.
-	Function of String is sunIcon();
-
-	## Returns the pre-loaded SVG markup for the dark-theme moon icon.
-	##
-	## @return: SVG source string.
-	Function of String is moonIcon();
-
 	## Returns the pre-loaded SVG markup for the About button icon.
-	##
-	## @return: SVG source string.
 	Function of String is aboutIcon();
 
 	## Returns the pre-loaded SVG markup for the refresh-rate clock icon.
-	##
-	## @return: SVG source string.
 	Function of String is refreshIcon();
 
 	## Handles tab selection changes to [idx].
-	##
-	## @param idx: Zero-based index into [tabTitles].
 	Function is onTabChange(Int is idx);
 
 	## Handles refresh-rate dropdown changes to [idx].
-	##
-	## @param idx: Zero-based index into [refreshRateOptions].
 	Function is onRefreshRateChange(Int is idx);
 
-	## Toggles between light and dark theme presets and persists the choice.
+	## Toggles between light and dark themes and persists the choice.
 	Function is toggleTheme();
 
 	## Opens the About dialog.
 	Function is openAbout();
-
-	## Closes the About dialog.
-	Function is closeAbout();
 }

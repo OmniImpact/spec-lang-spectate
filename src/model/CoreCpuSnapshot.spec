@@ -1,5 +1,5 @@
 #! Package specLangSpectate:model
-#! Plain snapshot of cumulative per-core CPU tick counters.
+#! Immutable snapshot of cumulative per-core CPU tick counters.
 
 ## Thread-safe payload passed from the background sampler to the UI thread.
 Class is CoreCpuSnapshot{
@@ -9,10 +9,27 @@ Class is CoreCpuSnapshot{
 		['base', 'struct', Array]
 	];
 
-	## Cumulative total CPU ticks per logical core (`user + nice + system + idle + iowait + irq + softirq + steal`).
-	Array of Int is coreTotals: Array();
-	## Cumulative idle CPU ticks per logical core (`idle + iowait`).
-	Array of Int is coreIdles: Array();
+	local Array of Int is _coreTotals: Array();
+	local Array of Int is _coreIdles: Array();
+	local Int is _sampledAtMs: 0;
+
+	## Initializes an immutable [CoreCpuSnapshot].
+	replace Function is init(
+		Array of Int is coreTotals: Array(),
+		Array of Int is coreIdles: Array(),
+		Int is sampledAtMs: 0
+	){
+		_coreTotals: coreTotals;
+		_coreIdles: coreIdles;
+		_sampledAtMs: sampledAtMs;
+	}
+
+	## Cumulative total CPU ticks per logical core.
+	Function of Array of Int is coreTotals(){ _coreTotals }
+
+	## Cumulative idle CPU ticks per logical core.
+	Function of Array of Int is coreIdles(){ _coreIdles }
+
 	## Monotonic sample timestamp in milliseconds.
-	Int is sampledAtMs: 0;
+	Function of Int is sampledAtMs(){ _sampledAtMs }
 }

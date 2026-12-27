@@ -1,5 +1,5 @@
 #! Package specLangSpectate:coordinator
-#! Coordinator managing process snapshots, CPU/RAM deltas, filtering, search, and actions.
+#! UI-agnostic coordinator managing process snapshots, deltas, filtering, search, and actions.
 
 ## Implementation of [IProcessCoordinator].
 Class of IProcessCoordinator is ProcessCoordinator{
@@ -8,11 +8,11 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [ProcessAction, ProcessInfo, as Time()]],
-		['base', 'wardrobe', [TableRow, ToastKind, TreeNode]],
-		['specLangSpectate', 'coordinator', 'interfaces', [IProcessCoordinator, IProcessProvider]],
-		['specLangSpectate', 'model', ProcessSnapshot],
-		['specLangSpectate', 'util', [CpuLoadLevel, FormatUtil, MonitorIcons, MonitorLabels, ProcessActionMeta, ProcessFilter, ProcessMatcher, ProcessTreeBuilder]]
+		['base', 'sys', [ProcessAction, ProcessInfo]],
+		['specLangSpectate', 'coordinator', [ProcessActionCapabilities]],
+		['specLangSpectate', 'coordinator', 'interfaces', [IClock, IIconProvider, IProcessCoordinator, IProcessNavigator, IProcessProvider]],
+		['specLangSpectate', 'model', [NoticeKind, ProcessGridRow, ProcessSnapshot, ProcessTreeRow]],
+		['specLangSpectate', 'util', [CpuLoadLevel, FormatUtil, MetricMath, MonitorLabels, ProcessActionMeta, ProcessFilter, ProcessMatcher, ProcessTreeBuilder]]
 	];
 
 	local [ProcessFilter] is filters: [
@@ -25,8 +25,10 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	];
 	local Int is defaultFilterIndex: ProcessCoordinator:indexForFilter(target: ProcessFilter:SYSTEM_PROCESSES);
 	local IProcessProvider is processProvider;
-	replace ListEmitter of TreeNode is processTreeRoots: ();
-	replace ListEmitter of TableRow is processGridRows: ();
+	local IProcessNavigator is navigator;
+	local ProcessActionCapabilities is caps;
+	replace ListEmitter of ProcessTreeRow is processTreeRoots: ();
+	replace ListEmitter of ProcessGridRow is processGridRows: ();
 	replace TextEmitter is processSummary: (initial: '');
 	replace StringListEmitter is processFilterOptions: (initial: filterLabels);
 	replace IntEmitter is processFilterIndex: (initial: defaultFilterIndex);
@@ -35,7 +37,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	replace BoolEmitter is confirmVisible: (initial: false);
 	replace TextEmitter is confirmTitle: (initial: '');
 	replace TextEmitter is confirmMessage: (initial: '');
-	replace EnumEmitter of ToastKind is confirmKind: (initial: ToastKind:WARNING);
+	replace EnumEmitter of NoticeKind is confirmKind: (initial: NoticeKind:WARNING);
 	replace TextEmitter is confirmActionLabel: (initial: MonitorLabels:CONFIRM);
 	local Map[String, Boolean] is collapsedIds: Map();
 	local Map[String, Int] is prevCpuUsByPid: Map();
@@ -47,43 +49,27 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	local String is currentUser: '';
 	local ProcessAction is pendingAction: ProcessAction:TERMINATE;
 	local Int is pendingPid: -1;
-	local [ProcessAction] is cachedSupportedActions: [];
-	local Function(Int, String, String, String, Int) is onOpenMiniMonitor: local Function(Int is _p, String is _n, String is _u, String is _g, Int is _pp){};
-	local Function(Int, String, String, String, Int) is onOpenGroupMiniMonitor: local Function(Int is _p, String is _n, String is _u, String is _g, Int is _pp){};
 
-	## Initializes [ProcessCoordinator] with [processProvider] and populates initial process views.
-	##
-	## @param processProvider: Outbound process enumeration and signaling port.
-	## @param onOpenMiniMonitor: Optional callback invoked when a process row is opened for mini-monitoring.
-	## @param onOpenGroupMiniMonitor: Optional callback invoked when a non-leaf `(+N)` badge is clicked.
+	## Initializes [ProcessCoordinator] with [processProvider], [clock], [icons], and [navigator].
 	replace Function is init(
 		IProcessProvider is processProvider,
-		Function(Int, String, String, String, Int) is onOpenMiniMonitor: local Function(Int is _p, String is _n, String is _u, String is _g, Int is _pp){},
-		Function(Int, String, String, String, Int) is onOpenGroupMiniMonitor: local Function(Int is _p, String is _n, String is _u, String is _g, Int is _pp){}
+		IClock is clock,
+		IIconProvider is icons,
+		IProcessNavigator is navigator
 	){
 		:processProvider: processProvider;
-		:onOpenMiniMonitor: onOpenMiniMonitor;
-		:onOpenGroupMiniMonitor: onOpenGroupMiniMonitor;
+		:navigator: navigator;
+		caps: (provider: processProvider, icons: icons);
 		selfPid: processProvider:selfPid();
 		currentUser: processProvider:currentUser();
 		local Int is detectedCores: processProvider:threadCount();
 		coreCount: if({ detectedCores > 0 }, { detectedCores }, { 1 });
-		local [ProcessAction] is order: ProcessActionMeta:ordered();
-		times order:length() { (Int is i)
-			local ProcessAction is a: order:get(index: i, default: ProcessAction:KILL);
-			if { processProvider:supportsAction(action: a) } then {
-				cachedSupportedActions:push(item: a);
-			}
-		}
-		applySnapshot(snap: ProcessCoordinator:sampleSnapshot(provider: processProvider));
+		applySnapshot(snap: ProcessCoordinator:sampleSnapshot(provider: processProvider, clock: clock));
 	}
 
-	## Samples all running processes and their CPU/memory metrics via [provider].
-	##
-	## @param provider: Outbound process telemetry port.
-	## @return: Thread-safe [ProcessSnapshot] with monotonic timestamp.
-	held Function of ProcessSnapshot is sampleSnapshot(IProcessProvider is provider){
-		local Int is nowMs: Time:monotonicMs();
+	## Samples all running processes and their CPU/memory metrics via [provider] and [clock].
+	held Function of ProcessSnapshot is sampleSnapshot(IProcessProvider is provider, IClock is clock){
+		local Int is nowMs: clock:monotonicMs();
 		local Array of ProcessInfo is procs: provider:listProcesses();
 		local Array of Int is cpus: Array();
 		local Array of Int is mems: Array();
@@ -103,22 +89,12 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		return CpuLoadLevel:IDLE;
 	}
 
-	local Function of Int is rowTintForLoad(CpuLoadLevel is level){
-		return match(on: level, when: [
-			CpuLoadLevel:HIGH:     { -1 },
-			CpuLoadLevel:MODERATE: { 3 },
-			CpuLoadLevel:LOW:      { 2 },
-			CpuLoadLevel:IDLE:     { 0 }
-		]);
-	}
-
 	## Updates the Process Tree, Process Grid, and summary emitters from [snap].
-	##
-	## @param snap: Latest running process snapshot and per-PID counters.
 	Function is applySnapshot(ProcessSnapshot is snap){
+		local Array of ProcessInfo is procs: snap:procs();
 		if { collapsedIds:length() > 0 } then {
 			local Map[String, Boolean] is alive: Map();
-			snap:procs:each(action: local Function(ProcessInfo is p){
+			procs:each(action: local Function(ProcessInfo is p){
 				alive:set(key: p:pid as String, value: true);
 			});
 			local Map[String, Boolean] is pruned: Map();
@@ -127,31 +103,34 @@ Class of IProcessCoordinator is ProcessCoordinator{
 			});
 			collapsedIds: pruned;
 		}
-		local Int is elapsedMs: if({ prevSampleMs > 0 && snap:sampledAtMs > prevSampleMs }, { snap:sampledAtMs - prevSampleMs }, { 0 });
-		local Int is denom: elapsedMs * coreCount;
+		local Int is elapsedMs: MetricMath:elapsedMs(prevMs: prevSampleMs, nowMs: snap:sampledAtMs());
 		local Map[String, Int] is nextCpuByPid: Map();
 		local Map[String, Int] is cpuTenthsByPid: Map();
-		times snap:procs:length() { (Int is i)
-			local ProcessInfo is p: snap:procs:get(index: i);
+		local Array of Int is cpuUsArr: snap:cpuUs();
+		times procs:length() { (Int is i)
+			local ProcessInfo is p: procs:get(index: i);
 			local String is pidKey: p:pid as String;
-			local Int is curCpuUs: snap:cpuUs:get(index: i, default: 0);
+			local Int is curCpuUs: cpuUsArr:get(index: i, default: 0);
 			nextCpuByPid:set(key: pidKey, value: curCpuUs);
 			local Int is cpuTenths: 0;
-			if { denom > 0 && prevCpuUsByPid:has(key: pidKey) } then {
-				local Int is dCpu: curCpuUs - prevCpuUsByPid:get(key: pidKey, default: curCpuUs);
-				if { dCpu > 0 } then { cpuTenths: dCpu / denom; }
+			if { elapsedMs > 0 && prevCpuUsByPid:has(key: pidKey) } then {
+				cpuTenths: MetricMath:cpuPctTenths(
+					deltaCpuUs: curCpuUs - prevCpuUsByPid:get(key: pidKey, default: curCpuUs),
+					elapsedMs: elapsedMs,
+					coreCount: coreCount
+				);
 			}
 			cpuTenthsByPid:set(key: pidKey, value: cpuTenths);
 		}
 		prevCpuUsByPid: nextCpuByPid;
-		prevSampleMs: snap:sampledAtMs;
+		prevSampleMs: snap:sampledAtMs();
 		lastCpuTenthsByPid: cpuTenthsByPid;
 		lastSnap: snap;
 		local Int is sel: selectedPid:current();
 		if { sel > 0 } then {
 			local Boolean is stillAlive: false;
-			times snap:procs:length() { (Int is i)
-				if { snap:procs:get(index: i):pid == sel } then { stillAlive: true; }
+			times procs:length() { (Int is i)
+				if { procs:get(index: i):pid == sel } then { stillAlive: true; }
 			}
 			if { !stillAlive } then {
 				selectedPid:emit(value: -1);
@@ -172,20 +151,25 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		local ProcessFilter is activeFilter: filters:get(index: processFilterIndex:current(), default: ProcessFilter:SYSTEM_PROCESSES);
 		local Boolean is showAll: activeFilter == ProcessFilter:SYSTEM_PROCESSES || currentUser:length() == 0;
 		local String is query: searchQuery:current();
+		local Array of ProcessInfo is procs: lastSnap:procs();
+		local Array of Int is mems: lastSnap:memKb();
+		local Array of Boolean is canInsp: lastSnap:inspectable();
 		local Array of ProcessInfo is filteredProcs: Array();
 		local Array of Int is filteredMemKb: Array();
 		local Map[String, Boolean] is inspectMap: Map();
+		local Map[Int, ProcessInfo] is byPid: Map();
+		local Map[Int, Array of Int] is childrenByPpid: Map();
+		local Array of Int is allPids: Array();
 		local Int is scopeCount: 0;
 		local Int is totalCpuTenths: 0;
 		local Int is totalMemKb: 0;
-		times lastSnap:procs:length() { (Int is i)
-			local ProcessInfo is p: lastSnap:procs:get(index: i);
-			local Boolean is scopeOk: showAll || p:user == currentUser;
-			if { scopeOk } then {
+		times procs:length() { (Int is i)
+			local ProcessInfo is p: procs:get(index: i);
+			if { showAll || p:user == currentUser } then {
 				local String is pidKey: p:pid as String;
-				local Int is curMemKb: lastSnap:memKb:get(index: i, default: 0);
+				local Int is curMemKb: mems:get(index: i, default: 0);
 				local Int is cpuTenths: lastCpuTenthsByPid:get(key: pidKey, default: 0);
-				local Boolean is canOpen: lastSnap:inspectable:get(index: i, default: false);
+				local Boolean is canOpen: canInsp:get(index: i, default: false);
 				scopeCount: scopeCount + 1;
 				totalCpuTenths: totalCpuTenths + cpuTenths;
 				totalMemKb: totalMemKb + curMemKb;
@@ -193,66 +177,69 @@ Class of IProcessCoordinator is ProcessCoordinator{
 					filteredProcs:add(item: p);
 					filteredMemKb:add(item: curMemKb);
 					inspectMap:set(key: pidKey, value: canOpen);
+					byPid:set(key: p:pid, value: p);
+					allPids:add(item: p:pid);
 				}
 			}
 		}
-		local Array of TreeNode is roots: ProcessTreeBuilder:build(procs: filteredProcs, collapsedIds: collapsedIds, inspectableByPid: inspectMap);
-		local Map[String, Int] is descById: ProcessTreeBuilder:descendantCounts(roots: roots);
-		local [TableRow] is gridRows: [];
+		times filteredProcs:length() { (Int is i)
+			local ProcessInfo is p: filteredProcs:get(index: i);
+			if { p:ppid > 0 && p:ppid != p:pid && byPid:has(key: p:ppid) } then {
+				if { !childrenByPpid:has(key: p:ppid) } then {
+					childrenByPpid:set(key: p:ppid, value: Array());
+				}
+				childrenByPpid:get(key: p:ppid, default: Array()):add(item: p:pid);
+			}
+		}
+		local [ProcessTreeRow] is roots: ProcessTreeBuilder:build(procs: filteredProcs, collapsedIds: collapsedIds, inspectableByPid: inspectMap);
+		local Map[Int, Int] is descByPid: ProcessTreeBuilder:descendantCounts(childrenByPpid: childrenByPpid, allPids: allPids);
+		local [ProcessGridRow] is gridRows: [];
 		times filteredProcs:length() { (Int is i)
 			local ProcessInfo is p: filteredProcs:get(index: i);
 			local String is pidKey: p:pid as String;
 			local Int is curMemKb: filteredMemKb:get(index: i, default: 0);
 			local Int is cpuTenths: lastCpuTenthsByPid:get(key: pidKey, default: 0);
 			local Boolean is canOpen: inspectMap:get(key: pidKey, default: false);
-			local Int is desc: descById:get(key: pidKey, default: 0);
-			local String is bText: if({ desc > 0 }, { "{{desc}}" }, { '' });
+			local Int is desc: descByPid:get(key: p:pid, default: 0);
 			local String is cpuStr: "{{FormatUtil:formatTenths(tenths: cpuTenths)}}%";
 			local String is memStr: FormatUtil:formatMemoryKb(kb: curMemKb);
-			gridRows:push(item: TableRow(
-				cells: Array([pidKey, p:name, p:user, p:group, p:ppid as String, cpuStr, memStr]),
-				sortNums: Array([p:pid, 0, 0, 0, p:ppid, cpuTenths, curMemKb]),
-				hasSortNum: Array([true, false, false, false, true, true, true]),
-				rowTintKind: rowTintForLoad(level: cpuLoadLevel(cpuTenths: cpuTenths)),
-				rowKey: pidKey,
+			gridRows:push(item: ProcessGridRow(
+				key: pidKey,
+				cells: [pidKey, p:name, p:user, p:group, p:ppid as String, cpuStr, memStr],
+				sortValues: [p:pid as Float, 0.0, 0.0, 0.0, p:ppid as Float, cpuTenths as Float, curMemKb as Float],
+				loadLevel: cpuLoadLevel(cpuTenths: cpuTenths),
 				canActivate: canOpen,
-				badgeText: bText,
+				badgeText: if({ desc > 0 }, { "{{desc}}" }, { '' }),
 				badgeClickable: desc > 0 && canOpen
 			));
 		}
-		local [TreeNode] is rootList: [];
-		roots:each(action: local Function(TreeNode is n){
-			rootList:push(item: n);
-		});
-		processTreeRoots:emit(value: rootList);
+		processTreeRoots:emit(value: roots);
 		if { totalCpuTenths > 1000 } then { totalCpuTenths: 1000; }
 		processGridRows:emit(value: gridRows);
-		local String is cpuSum: FormatUtil:formatTenths(tenths: totalCpuTenths);
-		local String is memSum: FormatUtil:formatGbFromKb(kb: totalMemKb);
-		processSummary:emit(value: "{{scopeCount}} · {{cpuSum}}% {{MonitorLabels:CPU}} · {{memSum}}");
+		processSummary:emit(value: "{{scopeCount}} · {{FormatUtil:formatTenths(tenths: totalCpuTenths)}}% {{MonitorLabels:CPU}} · {{FormatUtil:formatGbFromKb(kb: totalMemKb)}}");
 	}
 
 	local Function of String is processNameForPid(Int is pid){
-		times lastSnap:procs:length() { (Int is i)
-			local ProcessInfo is p: lastSnap:procs:get(index: i);
+		local Array of ProcessInfo is procs: lastSnap:procs();
+		times procs:length() { (Int is i)
+			local ProcessInfo is p: procs:get(index: i);
 			if { p:pid == pid } then { return p:name; }
 		}
 		return '';
 	}
 
-	replace Function of [ProcessAction] is supportedActions(){ cachedSupportedActions }
-	replace Function of Boolean is canPause(){ processProvider:supportsAction(action: ProcessAction:PAUSE) }
-	replace Function of Boolean is canResume(){ processProvider:supportsAction(action: ProcessAction:RESUME) }
-	replace Function of Boolean is canInterrupt(){ processProvider:supportsAction(action: ProcessAction:INTERRUPT) }
-	replace Function of Boolean is canReload(){ processProvider:supportsAction(action: ProcessAction:HANGUP) }
-	replace Function of Boolean is canTerminate(){ processProvider:supportsAction(action: ProcessAction:TERMINATE) }
-	replace Function of Boolean is canKill(){ processProvider:supportsAction(action: ProcessAction:KILL) }
-	replace Function of String is pauseIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:PAUSE) }
-	replace Function of String is resumeIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:RESUME) }
-	replace Function of String is interruptIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:INTERRUPT) }
-	replace Function of String is reloadIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:HANGUP) }
-	replace Function of String is terminateIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:TERMINATE) }
-	replace Function of String is killIcon(){ MonitorIcons:forProcessAction(action: ProcessAction:KILL) }
+	replace Function of Boolean is canPause(){ caps:canPause() }
+	replace Function of Boolean is canResume(){ caps:canResume() }
+	replace Function of Boolean is canInterrupt(){ caps:canInterrupt() }
+	replace Function of Boolean is canReload(){ caps:canReload() }
+	replace Function of Boolean is canTerminate(){ caps:canTerminate() }
+	replace Function of Boolean is canKill(){ caps:canKill() }
+	replace Function of String is pauseIcon(){ caps:pauseIcon() }
+	replace Function of String is resumeIcon(){ caps:resumeIcon() }
+	replace Function of String is interruptIcon(){ caps:interruptIcon() }
+	replace Function of String is reloadIcon(){ caps:reloadIcon() }
+	replace Function of String is terminateIcon(){ caps:terminateIcon() }
+	replace Function of String is killIcon(){ caps:killIcon() }
 
 	replace Function is onProcessFilterChange(Int is idx){
 		if { idx < 0 || idx >= filterLabels:length() } then { return; }
@@ -266,26 +253,24 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		emitFiltered();
 	}
 
-	replace Function is onTreeNodeToggle(TreeNode is node){
-		if { node:expanded } then {
-			collapsedIds:remove(key: node:id);
-		} else {
-			collapsedIds:set(key: node:id, value: true);
-		}
+	replace Function is onTreeNodeToggle(String is id, Boolean is expanded){
+		if { expanded } then { collapsedIds:remove(key: id); }
+		else { collapsedIds:set(key: id, value: true); }
 	}
 
-	replace Function is onTreeNodeSelect(TreeNode is node){
-		selectedPid:emit(value: FormatUtil:parsePid(raw: node:id));
+	replace Function is onTreeNodeSelect(String is id){
+		selectedPid:emit(value: FormatUtil:parsePid(raw: id));
 	}
 
-	local Function is openMiniForPid(Int is pid, String is fallbackName: '', Boolean is asGroup: false){
-		if { pid <= 0 } then { return; }
-		local String is name: fallbackName;
+	local Function is openMiniForPid(Int is pid, Boolean is asGroup: false){
+		if { pid <= 0 || !processProvider:canInspectPid(pid: pid) } then { return; }
+		local String is name: '';
 		local String is user: '';
 		local String is group: '';
 		local Int is ppid: 0;
-		times lastSnap:procs:length() { (Int is i)
-			local ProcessInfo is p: lastSnap:procs:get(index: i);
+		local Array of ProcessInfo is procs: lastSnap:procs();
+		times procs:length() { (Int is i)
+			local ProcessInfo is p: procs:get(index: i);
 			if { p:pid == pid } then {
 				name: p:name;
 				user: p:user;
@@ -294,74 +279,51 @@ Class of IProcessCoordinator is ProcessCoordinator{
 			}
 		}
 		if { asGroup } then {
-			local Function(Int, String, String, String, Int) is cb: onOpenGroupMiniMonitor;
-			cb(pid, name, user, group, ppid);
+			navigator:openGroupMiniMonitor(pid: pid, name: name, user: user, group: group, ppid: ppid);
 		} else {
-			local Function(Int, String, String, String, Int) is cb: onOpenMiniMonitor;
-			cb(pid, name, user, group, ppid);
+			navigator:openMiniMonitor(pid: pid, name: name, user: user, group: group, ppid: ppid);
 		}
 	}
 
-	replace Function is onTreeNodeOpen(TreeNode is node){
-		if { !node:canActivate } then { return; }
-		openMiniForPid(pid: FormatUtil:parsePid(raw: node:id), fallbackName: node:label);
-	}
+	replace Function is onTreeNodeOpen(String is id){ openMiniForPid(pid: FormatUtil:parsePid(raw: id)); }
+	replace Function is onTreeBadgeClick(String is id){ openMiniForPid(pid: FormatUtil:parsePid(raw: id), asGroup: true); }
+	replace Function is onGridKeySelect(String is key){ selectedPid:emit(value: FormatUtil:parsePid(raw: key)); }
+	replace Function is onGridKeyOpen(String is key){ openMiniForPid(pid: FormatUtil:parsePid(raw: key)); }
+	replace Function is onGridKeyBadgeClick(String is key){ openMiniForPid(pid: FormatUtil:parsePid(raw: key), asGroup: true); }
 
-	replace Function is onTreeBadgeClick(TreeNode is node){
-		if { !node:canActivate } then { return; }
-		openMiniForPid(pid: FormatUtil:parsePid(raw: node:id), fallbackName: node:label, asGroup: true);
-	}
-
-	replace Function is onGridKeyOpen(String is key){
-		openMiniForPid(pid: FormatUtil:parsePid(raw: key));
-	}
-
-	replace Function is onGridKeyBadgeClick(String is key){
-		local Int is pid: FormatUtil:parsePid(raw: key);
-		if { pid <= 0 || !processProvider:canInspectPid(pid: pid) } then { return; }
-		openMiniForPid(pid: pid, asGroup: true);
-	}
-
-	replace Function is onGridKeySelect(String is key){
-		selectedPid:emit(value: FormatUtil:parsePid(raw: key));
-	}
-
-	replace Function is onProcessAction(ProcessAction is action){
+	local Function is requestAction(ProcessAction is action){
 		local Int is pid: selectedPid:current();
 		if { pid <= 0 || !processProvider:supportsAction(action: action) } then { return; }
 		local String is label: ProcessActionMeta:label(action: action);
 		local String is name: processNameForPid(pid: pid);
 		local String is target: if({ name:length() > 0 }, { "{{name}} (PID {{pid}})" }, { "PID {{pid}}" });
-		local Boolean is isSelf: pid == selfPid;
 		pendingAction: action;
 		pendingPid: pid;
 		confirmActionLabel:emit(value: label);
-		if { isSelf } then {
-			confirmKind:emit(value: ToastKind:ERROR);
+		if { pid == selfPid } then {
+			confirmKind:emit(value: NoticeKind:ERROR);
 			confirmTitle:emit(value: "{{label}} Spectate?");
 			confirmMessage:emit(value: "{{target}} is Spectate itself — this may freeze or close the monitor.");
 		} else {
-			confirmKind:emit(value: if({ action == ProcessAction:KILL }, { ToastKind:ERROR }, { ToastKind:WARNING }));
+			confirmKind:emit(value: if({ action == ProcessAction:KILL }, { NoticeKind:ERROR }, { NoticeKind:WARNING }));
 			confirmTitle:emit(value: "{{label}} process?");
 			confirmMessage:emit(value: "Send {{label}} to {{target}}?");
 		}
 		confirmVisible:emit(value: true);
 	}
 
-	replace Function is pauseSelected(){ onProcessAction(action: ProcessAction:PAUSE); }
-	replace Function is resumeSelected(){ onProcessAction(action: ProcessAction:RESUME); }
-	replace Function is interruptSelected(){ onProcessAction(action: ProcessAction:INTERRUPT); }
-	replace Function is reloadSelected(){ onProcessAction(action: ProcessAction:HANGUP); }
-	replace Function is terminateSelected(){ onProcessAction(action: ProcessAction:TERMINATE); }
-	replace Function is killSelected(){ onProcessAction(action: ProcessAction:KILL); }
+	replace Function is pauseSelected(){ requestAction(action: ProcessAction:PAUSE); }
+	replace Function is resumeSelected(){ requestAction(action: ProcessAction:RESUME); }
+	replace Function is interruptSelected(){ requestAction(action: ProcessAction:INTERRUPT); }
+	replace Function is reloadSelected(){ requestAction(action: ProcessAction:HANGUP); }
+	replace Function is terminateSelected(){ requestAction(action: ProcessAction:TERMINATE); }
+	replace Function is killSelected(){ requestAction(action: ProcessAction:KILL); }
 
 	replace Function is confirmPendingAction(){
 		local Int is pid: pendingPid;
 		local ProcessAction is act: pendingAction;
 		cancelPendingAction();
-		if { pid > 0 } then {
-			processProvider:sendAction(pid: pid, action: act);
-		}
+		if { pid > 0 } then { processProvider:sendAction(pid: pid, action: act); }
 	}
 
 	replace Function is cancelPendingAction(){

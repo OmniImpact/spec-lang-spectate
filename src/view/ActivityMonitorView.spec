@@ -8,67 +8,26 @@ Class is ActivityMonitorView{
 	merge [[String]] is using: [
 		['base', 'chart', [ChartAnnotation, ChartColor, ChartColorRule, ChartLegend, ChartLegendItem, ChartThreshold, IChartLayer]],
 		['base', 'chart', 'layer', 'graph', LineOverlapMode],
-		['base', 'scrap', Button],
 		['base', 'stitch', [
-			AnnotationLayer, ArcGaugeLayer, Bar, BarLayer, Chart, Clickable,
-			GridLayer, GroupBox, ImageSvg, Label, Line, Panel, StackedLineLayer, TextInput
+			AnnotationLayer, ArcGaugeLayer, Bar, BarLayer, Button, Chart, Clickable,
+			GridLayer, GroupBox, Label, Line, Panel, StackedLineLayer, TextInput
 		]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
+		['specLangSpectate', 'adapter', ChartUiAdapter],
 		['specLangSpectate', 'coordinator', 'interfaces', IActivityCoordinator],
-		['specLangSpectate', 'util', MonitorLabels]
+		['specLangSpectate', 'util', MonitorLabels],
+		['specLangSpectate', 'view', IconButton]
 	];
-
-	local held Function of Node is buildCoreBarButton(IActivityCoordinator is activity){
-		return Clickable(
-			compact: true,
-			tooltip: 'Toggle per-core bar chart',
-			onClick: activity:toggleCoreBars,
-			child: ImageSvg(
-				svg: activity:coreBarsIcon(),
-				widthPt: 13.0,
-				heightPt: 13.0,
-				useTint: true
-			) as Node
-		);
-	}
-
-	local held Function of Node is buildTempButton(IActivityCoordinator is activity){
-		return Clickable(
-			compact: true,
-			tooltip: 'Toggle CPU temperature gauge',
-			onClick: activity:toggleCpuTemp,
-			child: ImageSvg(
-				svg: activity:flameIcon(),
-				widthPt: 13.0,
-				heightPt: 13.0,
-				useTint: true
-			) as Node
-		);
-	}
-
-	local held Function of Node is buildSwapButton(IActivityCoordinator is activity){
-		return Clickable(
-			compact: true,
-			tooltip: 'Toggle Swap usage gauge',
-			onClick: activity:toggleSwap,
-			child: ImageSvg(
-				svg: activity:swapIcon(),
-				widthPt: 13.0,
-				heightPt: 13.0,
-				useTint: true
-			) as Node
-		);
-	}
 
 	local held Function of Node is buildWindowPopover(IActivityCoordinator is activity){
 		local Node is popInput: TextInput(
 			text: activity:cpuWindowInput,
-			placeholder: '30',
+			placeholder: MonitorLabels:WINDOW_PLACEHOLDER,
 			minWidthPt: 48.0,
 			maxWidthPt: 60.0,
 			heightPt: 18.0,
-			tooltip: 'Seconds to track (5–3600)',
+			tooltip: MonitorLabels:TIP_WINDOW_INPUT,
 			onChange: activity:onWindowInputChange,
 			onSubmit: activity:applyWindowSeconds
 		);
@@ -83,7 +42,7 @@ Class is ActivityMonitorView{
 				crossAlign: Align:CENTER,
 				children: Array([
 					popInput,
-					Label(text: 's') as Node,
+					Label(text: MonitorLabels:UNIT_SEC_SHORT) as Node,
 					popApply
 				])
 			) as Node
@@ -102,52 +61,7 @@ Class is ActivityMonitorView{
 		);
 	}
 
-	local held Function of Node is buildCpuBox(IActivityCoordinator is activity, ChartColorRule is coreColorRule){
-		local Chart is lineChart: (
-			layers: Array([
-				GridLayer(rows: 4, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: '%') as IChartLayer,
-				StackedLineLayer(
-					series: activity:cpuSeries,
-					colorRule: coreColorRule,
-					fillAlpha: 77,
-					overlapMode: LineOverlapMode:TINT_BLEND
-				) as IChartLayer
-			]),
-			minY: 0.0,
-			maxY: activity:maxStackedY,
-			plotPadLeftPt: 40.0,
-			plotPadRightPt: 8.0,
-			plotPadTopPt: 6.0,
-			plotPadBottomPt: 6.0,
-			minHeightPt: 90.0
-		);
-		local Chart is barChart: (
-			layers: Array([
-				GridLayer(rows: 2, cols: 0, showBackground: true, showBorder: false, showYLabels: true, unitSuffix: '%') as IChartLayer,
-				BarLayer(
-					values: activity:cpuCoreBars,
-					colorRule: coreColorRule,
-					fillAlpha: 205,
-					gapPx: 3.0,
-					showBackground: false,
-					showBorder: true,
-					showBarLabels: true
-				) as IChartLayer,
-				AnnotationLayer(annotations: Array([
-					ChartAnnotation(value: 80.0, label: MonitorLabels:HIGH, color: ChartColor:NEGATIVE)
-				])) as IChartLayer
-			]),
-			minY: 0.0,
-			maxY: 100.0,
-			plotPadLeftPt: 40.0,
-			plotPadRightPt: 8.0,
-			plotPadTopPt: 4.0,
-			plotPadBottomPt: 16.0,
-			minHeightPt: 60.0,
-			heightPt: 78.0,
-			showOverlay: true,
-			visible: activity:showCoreBars
-		);
+	local held Function of Node is buildTempGauge(IActivityCoordinator is activity){
 		local ChartColorRule is tempColorRule: (
 			baseColor: ChartColor:MUTED,
 			thresholds: Array([
@@ -187,26 +101,81 @@ Class is ActivityMonitorView{
 					diameterPt: 40.0,
 					padXPt: 0.0,
 					padYPt: 0.0,
-					tooltip: 'Click to toggle °C / °F',
+					tooltip: MonitorLabels:TIP_TEMP_UNIT,
 					onClick: activity:toggleTempUnit,
 					child: Label(text: activity:cpuTempLabel, sizeMultiplier: 0.88, bold: true) as Node
 				) as Node
 			) as Node
 		);
-		local Node is tempGauge: ZStack(
+		return ZStack(
 			visible: activity:showCpuTemp,
 			children: Array([tempGaugeChart as Node, tempUnitBtn])
 		);
-		local Node is detailsRow: Row(
+	}
+
+	local held Function of Node is buildCpuDetailsRow(IActivityCoordinator is activity, ChartColorRule is coreColorRule){
+		local Chart is barChart: (
+			layers: Array([
+				GridLayer(rows: 2, cols: 0, showBackground: true, showBorder: false, showYLabels: true, unitSuffix: MonitorLabels:UNIT_PCT) as IChartLayer,
+				BarLayer(
+					values: activity:cpuCoreBars,
+					colorRule: coreColorRule,
+					fillAlpha: 205,
+					gapPx: 3.0,
+					showBackground: false,
+					showBorder: true,
+					showBarLabels: true
+				) as IChartLayer,
+				AnnotationLayer(annotations: Array([
+					ChartAnnotation(value: 80.0, label: MonitorLabels:HIGH, color: ChartColor:NEGATIVE)
+				])) as IChartLayer
+			]),
+			minY: 0.0,
+			maxY: 100.0,
+			plotPadLeftPt: 40.0,
+			plotPadRightPt: 8.0,
+			plotPadTopPt: 4.0,
+			plotPadBottomPt: 16.0,
+			minHeightPt: 60.0,
+			heightPt: 78.0,
+			showOverlay: true,
+			visible: activity:showCoreBars
+		);
+		return Row(
 			gapPt: 6.0,
 			crossAlign: Align:CENTER,
 			flexFlags: Array([true, true, false, true]),
 			children: Array([
-				Label(text: '', visible: activity:centerTempGauge) as Node,
+				Padding(all: 0.0, visible: activity:centerTempGauge, child: Node()) as Node,
 				barChart as Node,
-				tempGauge,
-				Label(text: '', visible: activity:centerTempGauge) as Node
+				ActivityMonitorView:buildTempGauge(activity: activity),
+				Padding(all: 0.0, visible: activity:centerTempGauge, child: Node()) as Node
 			])
+		);
+	}
+
+	local held Function of Node is buildCpuBox(
+		IActivityCoordinator is activity,
+		ChartUiAdapter is charts,
+		ChartColorRule is coreColorRule
+	){
+		local Chart is lineChart: (
+			layers: Array([
+				GridLayer(rows: 4, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: MonitorLabels:UNIT_PCT) as IChartLayer,
+				StackedLineLayer(
+					series: charts:map(source: activity:cpuSeries, fillAlpha: 77),
+					colorRule: coreColorRule,
+					fillAlpha: 77,
+					overlapMode: LineOverlapMode:TINT_BLEND
+				) as IChartLayer
+			]),
+			minY: 0.0,
+			maxY: activity:maxStackedY,
+			plotPadLeftPt: 40.0,
+			plotPadRightPt: 8.0,
+			plotPadTopPt: 6.0,
+			plotPadBottomPt: 6.0,
+			minHeightPt: 90.0
 		);
 		return GroupBox(
 			title: activity:cpuTitle,
@@ -214,20 +183,27 @@ Class is ActivityMonitorView{
 			child: Column(
 				gapPt: 4.0,
 				flexFlags: Array([true, false]),
-				children: Array([lineChart as Node, detailsRow])
+				children: Array([
+					lineChart as Node,
+					ActivityMonitorView:buildCpuDetailsRow(activity: activity, coreColorRule: coreColorRule)
+				])
 			) as Node
 		);
 	}
 
-	local held Function of Node is buildMemBox(IActivityCoordinator is activity, ChartColorRule is coreColorRule){
+	local held Function of Node is buildMemBox(
+		IActivityCoordinator is activity,
+		ChartUiAdapter is charts,
+		ChartColorRule is coreColorRule
+	){
 		local Chart is memChart: (
 			layers: Array([
-				GridLayer(rows: 2, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' GB') as IChartLayer,
+				GridLayer(rows: 2, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: MonitorLabels:UNIT_GB) as IChartLayer,
 				StackedLineLayer(
-					series: activity:memorySeries,
+					series: charts:map(source: activity:memorySeries, fillAlpha: 77),
 					useSeriesColor: true,
 					fillAlpha: 77,
-					unitSuffix: ' GB',
+					unitSuffix: MonitorLabels:UNIT_GB,
 					overlapMode: LineOverlapMode:BLEND
 				) as IChartLayer
 			]),
@@ -294,12 +270,16 @@ Class is ActivityMonitorView{
 		return GroupBox(title: activity:memoryTitle, titleTrailing: memLegend as Node, paddingPt: 6.0, child: memRow);
 	}
 
-	local held Function of Node is buildGpuRow(IActivityCoordinator is activity, ChartColorRule is coreColorRule){
+	local held Function of Node is buildGpuRow(
+		IActivityCoordinator is activity,
+		ChartUiAdapter is charts,
+		ChartColorRule is coreColorRule
+	){
 		local Chart is gpuUsageChart: (
 			layers: Array([
-				GridLayer(rows: 2, cols: 3, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: '%') as IChartLayer,
+				GridLayer(rows: 2, cols: 3, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: MonitorLabels:UNIT_PCT) as IChartLayer,
 				StackedLineLayer(
-					series: activity:gpuUsageSeries,
+					series: charts:map(source: activity:gpuUsageSeries, fillAlpha: 77),
 					colorRule: coreColorRule,
 					fillAlpha: 77
 				) as IChartLayer
@@ -314,12 +294,12 @@ Class is ActivityMonitorView{
 		);
 		local Chart is gpuMemChart: (
 			layers: Array([
-				GridLayer(rows: 2, cols: 3, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' GB') as IChartLayer,
+				GridLayer(rows: 2, cols: 3, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: MonitorLabels:UNIT_GB) as IChartLayer,
 				StackedLineLayer(
-					series: activity:gpuMemorySeries,
+					series: charts:map(source: activity:gpuMemorySeries, fillAlpha: 77),
 					colorRule: ChartColorRule(baseColor: ChartColor:MUTED),
 					fillAlpha: 77,
-					unitSuffix: ' GB'
+					unitSuffix: MonitorLabels:UNIT_GB
 				) as IChartLayer
 			]),
 			minY: 0.0,
@@ -340,11 +320,12 @@ Class is ActivityMonitorView{
 		);
 	}
 
-	## Returns the pure declarative Activity Monitor tab page bound to [activity].
+	## Returns the pure declarative Activity Monitor tab page bound to [activity] and [charts].
 	##
 	## @param activity: Activity Monitor coordination contract supplying chart series and toggles.
+	## @param charts: Chart UI adapter mapping pure series data to `ChartSeries`.
 	## @return: Declarative Activity Monitor [Node] tree.
-	held Function of Node is build(IActivityCoordinator is activity){
+	held Function of Node is build(IActivityCoordinator is activity, ChartUiAdapter is charts){
 		local ChartColorRule is coreColorRule: (
 			baseColor: ChartColor:MUTED,
 			thresholds: Array([
@@ -356,8 +337,8 @@ Class is ActivityMonitorView{
 			gapPt: 6.0,
 			flexFlags: Array([true, true]),
 			children: Array([
-				ActivityMonitorView:buildMemBox(activity: activity, coreColorRule: coreColorRule),
-				ActivityMonitorView:buildGpuRow(activity: activity, coreColorRule: coreColorRule)
+				ActivityMonitorView:buildMemBox(activity: activity, charts: charts, coreColorRule: coreColorRule),
+				ActivityMonitorView:buildGpuRow(activity: activity, charts: charts, coreColorRule: coreColorRule)
 			])
 		);
 		local Node is chartsArea: ZStack(
@@ -368,7 +349,7 @@ Class is ActivityMonitorView{
 						gapPt: 6.0,
 						flexFlags: Array([true, true]),
 						children: Array([
-							ActivityMonitorView:buildCpuBox(activity: activity, coreColorRule: coreColorRule),
+							ActivityMonitorView:buildCpuBox(activity: activity, charts: charts, coreColorRule: coreColorRule),
 							bottomHalf
 						])
 					) as Node
@@ -378,7 +359,7 @@ Class is ActivityMonitorView{
 		);
 		local Node is winBtn: Clickable(
 			compact: true,
-			tooltip: 'Set chart history window (seconds)',
+			tooltip: MonitorLabels:TIP_WINDOW_BTN,
 			onClick: activity:toggleWindowPopover,
 			child: Label(text: activity:cpuWindowLabel) as Node
 		);
@@ -386,9 +367,9 @@ Class is ActivityMonitorView{
 			leftText: activity:cpuSummary,
 			centerWidgets: Array([winBtn]),
 			rightWidgets: Array([
-				ActivityMonitorView:buildCoreBarButton(activity: activity),
-				ActivityMonitorView:buildTempButton(activity: activity),
-				ActivityMonitorView:buildSwapButton(activity: activity)
+				IconButton:makeIconOnly(svg: activity:coreBarsIcon(), tooltip: MonitorLabels:TIP_CORE_BARS, onClick: activity:toggleCoreBars),
+				IconButton:makeIconOnly(svg: activity:flameIcon(), tooltip: MonitorLabels:TIP_CPU_TEMP, onClick: activity:toggleCpuTemp),
+				IconButton:makeIconOnly(svg: activity:swapIcon(), tooltip: MonitorLabels:TIP_SWAP, onClick: activity:toggleSwap)
 			]),
 			drawTopBorder: true,
 			drawBottomBorder: false

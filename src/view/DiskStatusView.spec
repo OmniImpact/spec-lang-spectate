@@ -6,8 +6,7 @@ Class is DiskStatusView{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'scrap', ScrollView],
-		['base', 'stitch', [Bar, GroupBox, Label, ListColumn, Panel, ProgressBar]],
+		['base', 'stitch', [Bar, GroupBox, Label, ListColumn, Panel, ProgressBar, ScrollView]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row]],
 		['specLangSpectate', 'coordinator', 'interfaces', IDiskCoordinator],
@@ -36,23 +35,23 @@ Class is DiskStatusView{
 	local held Function of Node is buildVolumeBox(DiskVolumeRow is vol){
 		local Node is ioPanel: Panel(
 			paddingPt: 6.0,
-			visible: vol:hasIo,
+			visible: vol:hasIo(),
 			child: DiskStatusView:buildIoSection(
-				heading: vol:ioHeading,
-				ratesText: vol:ioRatesText,
-				totalsText: vol:ioTotalsText,
-				activityRatio: vol:ioActivityRatio
+				heading: vol:ioHeading(),
+				ratesText: vol:ioRatesText(),
+				totalsText: vol:ioTotalsText(),
+				activityRatio: vol:ioActivityRatio()
 			)
 		);
 		return GroupBox(
-			title: vol:mount,
+			title: vol:mount(),
 			paddingPt: 8.0,
 			child: Column(
 				gapPt: 4.0,
 				children: Array([
-					Label(text: vol:subtitle) as Node,
-					ProgressBar(value: vol:usedRatio, showPercent: true, minWidthPt: 120.0, heightPt: 14.0) as Node,
-					Label(text: vol:usageText) as Node,
+					Label(text: vol:subtitle()) as Node,
+					ProgressBar(value: vol:usedRatio(), showPercent: true, minWidthPt: 120.0, heightPt: 14.0) as Node,
+					Label(text: vol:usageText()) as Node,
 					ioPanel
 				])
 			) as Node
@@ -63,10 +62,10 @@ Class is DiskStatusView{
 		return Panel(
 			paddingPt: 6.0,
 			child: DiskStatusView:buildIoSection(
-				heading: row:heading,
-				ratesText: row:ratesText,
-				totalsText: row:totalsText,
-				activityRatio: row:activityRatio
+				heading: row:heading(),
+				ratesText: row:ratesText(),
+				totalsText: row:totalsText(),
+				activityRatio: row:activityRatio()
 			)
 		);
 	}

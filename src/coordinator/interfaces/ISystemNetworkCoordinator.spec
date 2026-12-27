@@ -6,9 +6,8 @@ Interface is ISystemNetworkCoordinator{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'chart', ChartSeries],
 		['base', 'signal', [FloatEmitter, ListEmitter, TextEmitter]],
-		['specLangSpectate', 'model', NetInterfaceRow]
+		['specLangSpectate', 'model', [ChartSeriesData, NetInterfaceRow]]
 	];
 
 	## Emits the host machine name.
@@ -38,8 +37,8 @@ Interface is ISystemNetworkCoordinator{
 	## Emits the network chart GroupBox title including live aggregate RX/TX rates.
 	TextEmitter is networkTitle;
 
-	## Emits unstacked RX and TX [ChartSeries] in MB/s for the line chart.
-	ListEmitter of ChartSeries is networkSeries;
+	## Emits unstacked RX and TX [ChartSeriesData] in MB/s for the line chart.
+	ListEmitter of ChartSeriesData is networkSeries;
 
 	## Emits the auto-scaled upper Y bound in MB/s (minimum `1.0`).
 	FloatEmitter is networkMaxMb;

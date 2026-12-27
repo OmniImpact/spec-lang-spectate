@@ -1,20 +1,20 @@
 #! Package specLangSpectate:coordinator
-#! Coordinator managing per-core CPU history, window duration, and reactive chart emitters.
+#! Coordinator managing per-core CPU, memory, swap, GPU, and temperature telemetry.
 
-## Implementation of [IActivityCoordinator].
-Class of IActivityCoordinator is ActivityCoordinator{
+## Implementation of [IActivityCoordinator] and [IRefreshListener].
+Class of IActivityCoordinator, IRefreshListener is ActivityCoordinator{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'chart', [ChartColor, ChartSeries, ChartViewport]],
 		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter, TextEmitter]],
 		['base', 'struct', Array],
 		['base', 'sys', [GpuStats, HardwareInfo, MemoryStats]],
 		['specLangSpectate', 'coordinator', 'interfaces', [
-			IActivityCoordinator, IActivitySettingsStore, ICoreCpuProvider, ICpuFreqProvider, ICpuTempProvider, IGpuProvider, IMemoryProvider
+			IActivityCoordinator, IActivitySettingsStore, ICoreCpuProvider, ICpuFreqProvider,
+			ICpuTempProvider, IGpuProvider, IHardwareInfoProvider, IIconProvider, IMemoryProvider, IRefreshListener
 		]],
-		['specLangSpectate', 'model', CoreCpuSnapshot],
-		['specLangSpectate', 'util', [FormatUtil, MonitorIcons, MonitorLabels]]
+		['specLangSpectate', 'model', [ChartSeriesData, ChartSeriesRole, CoreCpuSnapshot]],
+		['specLangSpectate', 'util', [FormatUtil, MetricMath, MonitorIcons, MonitorLabels]]
 	];
 
 	local ICoreCpuProvider is coreCpuProvider;
@@ -23,8 +23,11 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local ICpuTempProvider is cpuTempProvider;
 	local ICpuFreqProvider is cpuFreqProvider;
 	local IActivitySettingsStore is settingsStore;
+	local IIconProvider is icons;
+	local HardwareInfo is hardwareInfo: ();
 	local Int is windowSec: 30;
 	local Int is refreshMs: 1000;
+
 	replace TextEmitter is cpuWindowLabel: (initial: '30s');
 	replace TextEmitter is cpuWindowInput: (initial: '30');
 	replace BoolEmitter is cpuPopoverOpen: (initial: false);
@@ -40,11 +43,11 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	replace TextEmitter is swapTotalLabel: (initial: '0 GB');
 	local Boolean is tempUnitF: false;
 	local Float is lastTempC: -1.0;
-	replace ListEmitter of ChartSeries is cpuSeries: ();
+	replace ListEmitter of ChartSeriesData is cpuSeries: ();
 	replace ListEmitter of Float is cpuCoreBars: ();
-	replace ListEmitter of ChartSeries is memorySeries: ();
-	replace ListEmitter of ChartSeries is gpuUsageSeries: ();
-	replace ListEmitter of ChartSeries is gpuMemorySeries: ();
+	replace ListEmitter of ChartSeriesData is memorySeries: ();
+	replace ListEmitter of ChartSeriesData is gpuUsageSeries: ();
+	replace ListEmitter of ChartSeriesData is gpuMemorySeries: ();
 	replace FloatEmitter is maxStackedY: (initial: 100.0);
 	replace FloatEmitter is memoryMaxGb: (initial: 1.0);
 	replace FloatEmitter is gpuMemoryMaxGb: (initial: 1.0);
@@ -53,7 +56,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	replace TextEmitter is memoryTitle: (initial: MonitorLabels:MEMORY);
 	replace TextEmitter is gpuUsageTitle: (initial: MonitorLabels:GPU_USAGE);
 	replace TextEmitter is gpuMemoryTitle: (initial: MonitorLabels:GPU_MEMORY);
-	local HardwareInfo is hardwareInfo: ();
+
 	local Array of Int is prevTotals: Array();
 	local Array of Int is prevIdles: Array();
 	local [Array of Float] is histories: [];
@@ -66,16 +69,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	local Boolean is gpuPresent: false;
 	local Boolean is gpuHasVram: false;
 
-	## Initializes [ActivityCoordinator] with telemetry providers, [settingsStore], [hardwareInfo], and [refreshMs].
-	##
-	## @param coreCpuProvider: Per-core CPU tick reader.
-	## @param memoryProvider: System memory stats reader.
-	## @param gpuProvider: GPU utilization and VRAM stats reader.
-	## @param cpuTempProvider: CPU package temperature reader.
-	## @param cpuFreqProvider: Live CPU frequency reader.
-	## @param settingsStore: Activity settings persistence port.
-	## @param hardwareInfo: Static host CPU/GPU/OS metadata.
-	## @param refreshMs: Active polling interval in milliseconds.
+	## Initializes [ActivityCoordinator] with telemetry providers, settings, hardware port, and icons.
 	replace Function is init(
 		ICoreCpuProvider is coreCpuProvider,
 		IMemoryProvider is memoryProvider,
@@ -83,7 +77,8 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		ICpuTempProvider is cpuTempProvider,
 		ICpuFreqProvider is cpuFreqProvider,
 		IActivitySettingsStore is settingsStore,
-		HardwareInfo is hardwareInfo: (),
+		IHardwareInfoProvider is hardwareProvider,
+		IIconProvider is icons,
 		Int is refreshMs: 1000
 	){
 		:coreCpuProvider: coreCpuProvider;
@@ -91,8 +86,9 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		:gpuProvider: gpuProvider;
 		:cpuTempProvider: cpuTempProvider;
 		:cpuFreqProvider: cpuFreqProvider;
-		:hardwareInfo: hardwareInfo;
 		:settingsStore: settingsStore;
+		:icons: icons;
+		hardwareInfo: hardwareProvider:hardwareInfo();
 		:refreshMs: if({ refreshMs > 0 }, { refreshMs }, { 1000 });
 		local Int is savedWin: settingsStore:loadChartWindowSec();
 		if { savedWin >= 5 && savedWin <= 3600 } then {
@@ -104,9 +100,7 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		showCpuTemp:emit(value: settingsStore:loadShowCpuTemp());
 		tempUnitF: settingsStore:loadTempUnitF();
 		showSwap:emit(value: settingsStore:loadShowSwap());
-		if { hardwareInfo:osName:length() > 0 } then {
-			cpuSummary:emit(value: hardwareInfo:osName);
-		}
+		if { hardwareInfo:osName:length() > 0 } then { cpuSummary:emit(value: hardwareInfo:osName); }
 		if { hardwareInfo:gpuModel:length() > 0 } then {
 			gpuUsageTitle:emit(value: "{{MonitorLabels:GPU_USAGE}} · {{hardwareInfo:gpuModel}}");
 		}
@@ -118,8 +112,11 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	## Updates the active refresh interval used to size the sample history window.
-	##
-	## @param ms: New refresh interval in milliseconds (ignored when `<= 0`).
+	replace Function is onRefreshMsChanged(Int is ms){
+		setRefreshMs(ms: ms);
+	}
+
+	## Updates the active refresh interval used to size the sample history window.
 	Function is setRefreshMs(Int is ms){
 		if { ms <= 0 } then { return; }
 		refreshMs: ms;
@@ -128,51 +125,30 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	local Function of Int is sampleCap(){
-		local Int is cap: (windowSec * 1000) / refreshMs;
-		if { cap < 5 } then { return 5; }
-		if { cap > 600 } then { return 600; }
-		return cap;
-	}
-
-	local Function is trimArray(Array of Float is arr, Int is cap){
-		while { arr:length() > cap } {
-			arr:removeAt(index: 0);
-		}
-	}
-
-	local Function of Array of Float is copyArray(Array of Float is src){
-		local Array of Float is out: Array();
-		times src:length() { (Int is i)
-			out:add(item: src:get(index: i, default: 0.0));
-		}
-		return out;
+		return MetricMath:sampleCap(windowSec: windowSec, refreshMs: refreshMs, minCap: 5, maxCap: 600);
 	}
 
 	local Function is trimHistories(){
 		local Int is cap: sampleCap();
 		times histories:length() { (Int is c)
-			trimArray(arr: histories:get(index: c, default: Array()), cap: cap);
+			MetricMath:trimFloatHist(arr: histories:get(index: c, default: Array()), cap: cap);
 		}
-		trimArray(arr: memUsedHist, cap: cap);
-		trimArray(arr: memBuffersHist, cap: cap);
-		trimArray(arr: memCachedHist, cap: cap);
-		trimArray(arr: gpuUsageHist, cap: cap);
-		trimArray(arr: gpuMemHist, cap: cap);
+		MetricMath:trimFloatHist(arr: memUsedHist, cap: cap);
+		MetricMath:trimFloatHist(arr: memBuffersHist, cap: cap);
+		MetricMath:trimFloatHist(arr: memCachedHist, cap: cap);
+		MetricMath:trimFloatHist(arr: gpuUsageHist, cap: cap);
+		MetricMath:trimFloatHist(arr: gpuMemHist, cap: cap);
 	}
 
 	local Function is publishCpuCharts(){
 		local Int is n: histories:length();
-		local Float is maxY: if({ n > 1 }, { (n as Float) * 100.0 }, { 100.0 });
-		maxStackedY:emit(value: maxY);
-
-		local [ChartSeries] is seriesOut: [];
+		maxStackedY:emit(value: if({ n > 1 }, { (n as Float) * 100.0 }, { 100.0 }));
+		local [ChartSeriesData] is seriesOut: [];
 		times n { (Int is c)
-			seriesOut:push(item: ChartSeries(
+			seriesOut:push(item: ChartSeriesData(
 				name: "{{MonitorLabels:CPU}} {{c}}",
-				values: copyArray(src: histories:get(index: c, default: Array())),
-				color: ChartViewport:paletteAt(idx: c),
-				fillAlpha: 44,
-				strokeWidthPt: 1.8
+				values: MetricMath:copyFloatHist(src: histories:get(index: c, default: Array())),
+				role: ChartSeriesRole:CPU_CORE
 			));
 		}
 		cpuSeries:emit(value: seriesOut);
@@ -188,43 +164,29 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		}, {
 			"{{MonitorLabels:CPU_USAGE}} ({{n}} cores)"
 		});
-		if { cpuTitle:current() != cpuLbl } then {
-			cpuTitle:emit(value: cpuLbl);
-		}
+		if { cpuTitle:current() != cpuLbl } then { cpuTitle:emit(value: cpuLbl); }
 	}
 
 	local Function is publishMemoryCharts(){
-		local [ChartSeries] is memOut: [];
+		local [ChartSeriesData] is memOut: [];
 		if { memUsedHist:length() > 0 } then {
-			memOut:push(item: ChartSeries(name: MonitorLabels:USED, values: copyArray(src: memUsedHist), color: ChartColor:PASSIVE, fillAlpha: 77, strokeWidthPt: 1.6));
-			memOut:push(item: ChartSeries(
-				name: MonitorLabels:BUFFERS,
-				values: copyArray(src: memBuffersHist),
-				color: ChartColor:ALERT,
-				fillAlpha: 77,
-				strokeWidthPt: 1.6
-			));
-			memOut:push(item: ChartSeries(
-				name: MonitorLabels:CACHED,
-				values: copyArray(src: memCachedHist),
-				color: ChartColor:POSITIVE,
-				fillAlpha: 77,
-				strokeWidthPt: 1.6
-			));
+			memOut:push(item: ChartSeriesData(name: MonitorLabels:USED, values: MetricMath:copyFloatHist(src: memUsedHist), role: ChartSeriesRole:MEM_USED));
+			memOut:push(item: ChartSeriesData(name: MonitorLabels:BUFFERS, values: MetricMath:copyFloatHist(src: memBuffersHist), role: ChartSeriesRole:MEM_BUFFERS));
+			memOut:push(item: ChartSeriesData(name: MonitorLabels:CACHED, values: MetricMath:copyFloatHist(src: memCachedHist), role: ChartSeriesRole:MEM_CACHED));
 		}
 		memorySeries:emit(value: memOut);
 	}
 
 	local Function is publishGpuCharts(){
-		local [ChartSeries] is gpuUOut: [];
+		local [ChartSeriesData] is gpuUOut: [];
 		if { gpuPresent && gpuUsageHist:length() > 0 } then {
-			gpuUOut:push(item: ChartSeries(name: MonitorLabels:GPU, values: copyArray(src: gpuUsageHist), color: ChartColor:MUTED, fillAlpha: 77, strokeWidthPt: 1.6));
+			gpuUOut:push(item: ChartSeriesData(name: MonitorLabels:GPU, values: MetricMath:copyFloatHist(src: gpuUsageHist), role: ChartSeriesRole:GPU_USAGE));
 		}
 		gpuUsageSeries:emit(value: gpuUOut);
 
-		local [ChartSeries] is gpuMOut: [];
+		local [ChartSeriesData] is gpuMOut: [];
 		if { gpuPresent && gpuHasVram && gpuMemHist:length() > 0 } then {
-			gpuMOut:push(item: ChartSeries(name: MonitorLabels:VRAM, values: copyArray(src: gpuMemHist), color: ChartColor:MUTED, fillAlpha: 77, strokeWidthPt: 1.6));
+			gpuMOut:push(item: ChartSeriesData(name: MonitorLabels:VRAM, values: MetricMath:copyFloatHist(src: gpuMemHist), role: ChartSeriesRole:GPU_MEM));
 		}
 		gpuMemorySeries:emit(value: gpuMOut);
 	}
@@ -235,28 +197,20 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		publishGpuCharts();
 	}
 
-	## Updates per-core rolling histories and emits fresh immutable chart snapshots from [snap].
-	##
-	## @param snap: Latest per-core cumulative CPU tick snapshot.
+	## Updates per-core rolling histories from [snap].
 	Function is applySnapshot(CoreCpuSnapshot is snap){
-		local Int is n: snap:coreTotals:length();
+		local Array of Int is totals: snap:coreTotals();
+		local Array of Int is idles: snap:coreIdles();
+		local Int is n: totals:length();
 		if { n == 0 } then { return; }
-		while { histories:length() < n } {
-			histories:push(item: Array());
-		}
-		while { histories:length() > n } {
-			histories:pop();
-		}
-		while { currentVals:length() < n } {
-			currentVals:add(item: 0.0);
-		}
-		while { currentVals:length() > n } {
-			currentVals:removeAt(index: currentVals:length() - 1);
-		}
+		while { histories:length() < n } { histories:push(item: Array()); }
+		while { histories:length() > n } { histories:pop(); }
+		while { currentVals:length() < n } { currentVals:add(item: 0.0); }
+		while { currentVals:length() > n } { currentVals:removeAt(index: currentVals:length() - 1); }
 		local Int is cap: sampleCap();
 		times n { (Int is c)
-			local Int is tot: snap:coreTotals:get(index: c, default: 0);
-			local Int is idl: snap:coreIdles:get(index: c, default: 0);
+			local Int is tot: totals:get(index: c, default: 0);
+			local Int is idl: idles:get(index: c, default: 0);
 			local Float is pct: 0.0;
 			if { c < prevTotals:length() } then {
 				local Int is dTot: tot - prevTotals:get(index: c, default: tot);
@@ -271,41 +225,31 @@ Class of IActivityCoordinator is ActivityCoordinator{
 			currentVals:set(index: c, item: pct);
 			local Array of Float is h: histories:get(index: c, default: Array());
 			h:add(item: pct);
-			while { h:length() > cap } {
-				h:removeAt(index: 0);
-			}
+			MetricMath:trimFloatHist(arr: h, cap: cap);
 		}
-		prevTotals: snap:coreTotals;
-		prevIdles: snap:coreIdles;
+		prevTotals: totals;
+		prevIdles: idles;
 		publishCpuCharts();
 	}
 
-	## Updates stacked memory rolling histories in GB from [snap].
-	##
-	## @param snap: Latest host RAM usage counters.
+	## Updates stacked memory rolling histories in GB and Swap gauge state from [snap].
 	Function is applyMemorySnapshot(MemoryStats is snap){
 		if { snap:totalKb <= 0 } then { return; }
 		local Float is totGb: (snap:totalKb as Float) / 1048576.0;
 		if { totGb < 1.0 } then { totGb: 1.0; }
-		if { memoryMaxGb:current() != totGb } then {
-			memoryMaxGb:emit(value: totGb);
-		}
+		if { memoryMaxGb:current() != totGb } then { memoryMaxGb:emit(value: totGb); }
 		local String is memLbl: "{{MonitorLabels:MEMORY}} · {{FormatUtil:formatGbFromKb(kb: snap:totalKb)}}";
-		if { memoryTitle:current() != memLbl } then {
-			memoryTitle:emit(value: memLbl);
-		}
+		if { memoryTitle:current() != memLbl } then { memoryTitle:emit(value: memLbl); }
 		local Int is usedKb: snap:totalKb - snap:freeKb - snap:buffersKb - snap:cachedKb;
 		if { usedKb < 0 } then { usedKb: 0; }
-		local Float is usedGb: (usedKb as Float) / 1048576.0;
-		local Float is bufGb: (snap:buffersKb as Float) / 1048576.0;
-		local Float is cacheGb: (snap:cachedKb as Float) / 1048576.0;
 		local Int is cap: sampleCap();
-		memUsedHist:add(item: usedGb);
-		memBuffersHist:add(item: bufGb);
-		memCachedHist:add(item: cacheGb);
-		trimArray(arr: memUsedHist, cap: cap);
-		trimArray(arr: memBuffersHist, cap: cap);
-		trimArray(arr: memCachedHist, cap: cap);
+		memUsedHist:add(item: (usedKb as Float) / 1048576.0);
+		memBuffersHist:add(item: (snap:buffersKb as Float) / 1048576.0);
+		memCachedHist:add(item: (snap:cachedKb as Float) / 1048576.0);
+		MetricMath:trimFloatHist(arr: memUsedHist, cap: cap);
+		MetricMath:trimFloatHist(arr: memBuffersHist, cap: cap);
+		MetricMath:trimFloatHist(arr: memCachedHist, cap: cap);
+
 		local Int is swapTot: snap:swapTotalKb;
 		local Int is swapUsed: swapTot - snap:swapFreeKb;
 		if { swapUsed < 0 } then { swapUsed: 0; }
@@ -318,8 +262,6 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	## Updates GPU utilization and VRAM rolling histories from [snap].
-	##
-	## @param snap: Latest host GPU counters (`present == false` clears GPU charts).
 	Function is applyGpuSnapshot(GpuStats is snap){
 		if { !snap:present } then {
 			gpuPresent: false;
@@ -333,24 +275,19 @@ Class of IActivityCoordinator is ActivityCoordinator{
 		if { u < 0.0 } then { u: 0.0; }
 		if { u > 100.0 } then { u: 100.0; }
 		gpuUsageHist:add(item: u);
-		trimArray(arr: gpuUsageHist, cap: cap);
+		MetricMath:trimFloatHist(arr: gpuUsageHist, cap: cap);
 		if { snap:vramTotalBytes > 0 } then {
 			gpuHasVram: true;
 			local Float is totGb: (snap:vramTotalBytes as Float) / 1073741824.0;
 			if { totGb < 1.0 } then { totGb: 1.0; }
-			if { gpuMemoryMaxGb:current() != totGb } then {
-				gpuMemoryMaxGb:emit(value: totGb);
-			}
-			local String is vramSize: FormatUtil:formatGbFromKb(kb: snap:vramTotalBytes / 1024);
-			local String is vramTitle: "{{MonitorLabels:GPU_MEMORY}} · {{vramSize}}";
-			if { gpuMemoryTitle:current() != vramTitle } then {
-				gpuMemoryTitle:emit(value: vramTitle);
-			}
+			if { gpuMemoryMaxGb:current() != totGb } then { gpuMemoryMaxGb:emit(value: totGb); }
+			local String is vramTitle: "{{MonitorLabels:GPU_MEMORY}} · {{FormatUtil:formatGbFromKb(kb: snap:vramTotalBytes / 1024)}}";
+			if { gpuMemoryTitle:current() != vramTitle } then { gpuMemoryTitle:emit(value: vramTitle); }
 			local Float is usedGb: (snap:vramUsedBytes as Float) / 1073741824.0;
 			if { usedGb < 0.0 } then { usedGb: 0.0; }
 			if { usedGb > totGb } then { usedGb: totGb; }
 			gpuMemHist:add(item: usedGb);
-			trimArray(arr: gpuMemHist, cap: cap);
+			MetricMath:trimFloatHist(arr: gpuMemHist, cap: cap);
 		} else {
 			gpuHasVram: false;
 		}
@@ -358,72 +295,44 @@ Class of IActivityCoordinator is ActivityCoordinator{
 	}
 
 	local Function is emitTempLabel(){
-		if { lastTempC < 0.0 } then {
-			local String is emptyLbl: if({ tempUnitF }, { '--.-°F' }, { '--.-°C' });
-			if { cpuTempLabel:current() != emptyLbl } then { cpuTempLabel:emit(value: emptyLbl); }
-			return;
-		}
-		local Float is shown: if({ tempUnitF }, { lastTempC * 1.8 + 32.0 }, { lastTempC });
-		local Int is tenths: ((shown * 10.0) + 0.5) as Int;
-		local String is unit: if({ tempUnitF }, { '°F' }, { '°C' });
-		local String is lbl: "{{FormatUtil:formatTenths(tenths: tenths)}}{{unit}}";
+		local String is lbl: if { lastTempC < 0.0 } then {
+			if({ tempUnitF }, { '--.-°F' }, { '--.-°C' })
+		} else {
+			FormatUtil:formatTemp(tempC: lastTempC, useFahrenheit: tempUnitF)
+		};
 		if { cpuTempLabel:current() != lbl } then { cpuTempLabel:emit(value: lbl); }
 	}
 
-	## Updates the CPU package temperature gauge from [tempC] (°C, or `< 0` when unavailable).
-	##
-	## @param tempC: Package temperature in degrees Celsius (`< 0.0` indicates unavailable).
+	## Updates the CPU package temperature gauge from [tempC].
 	Function is applyCpuTempSnapshot(Float is tempC){
 		lastTempC: tempC;
 		local Float is gaugeC: if({ tempC < 0.0 }, { 0.0 }, { tempC });
-		if { cpuTempC:current() != gaugeC } then {
-			cpuTempC:emit(value: gaugeC);
-		}
+		if { cpuTempC:current() != gaugeC } then { cpuTempC:emit(value: gaugeC); }
 		emitTempLabel();
 	}
 
-	## Updates the temperature gauge bottom label with formatted CPU frequency ([mhz], or `'Temperature'` if `< 0`).
-	##
-	## @param mhz: Live CPU frequency in MHz (`<= 0` falls back to `'Temperature'`).
+	## Updates the temperature gauge bottom label with formatted CPU frequency ([mhz]).
 	Function is applyCpuFreqSnapshot(Int is mhz){
-		local String is lbl: MonitorLabels:TEMPERATURE;
-		if { mhz > 0 } then {
-			local Int is hundredths: (mhz + 5) / 10;
-			local Int is whole: hundredths / 100;
-			local Int is frac: hundredths % 100;
-			local String is fracStr: if({ frac < 10 }, { "0{{frac}}" }, { "{{frac}}" });
-			lbl: "{{whole}}.{{fracStr}} GHz";
-		}
+		local String is lbl: FormatUtil:formatFreqGhz(mhz: mhz, fallback: MonitorLabels:TEMPERATURE);
 		if { cpuFreqLabel:current() != lbl } then { cpuFreqLabel:emit(value: lbl); }
 	}
 
-	replace Function of Int is maxSamples(){ sampleCap() }
-	replace Function of String is coreBarsIcon(){ MonitorIcons:load(path: MonitorIcons:CORE_BARS) }
-	replace Function of String is flameIcon(){ MonitorIcons:load(path: MonitorIcons:FLAME) }
-	replace Function of String is swapIcon(){ MonitorIcons:load(path: MonitorIcons:SWAP) }
+	replace Function of String is coreBarsIcon(){ icons:icon(path: MonitorIcons:CORE_BARS) }
+	replace Function of String is flameIcon(){ icons:icon(path: MonitorIcons:FLAME) }
+	replace Function of String is swapIcon(){ icons:icon(path: MonitorIcons:SWAP) }
 
 	replace Function is toggleWindowPopover(){
 		local Boolean is next: !cpuPopoverOpen:current();
-		if { next } then {
-			cpuWindowInput:emit(value: "{{windowSec}}");
-		}
+		if { next } then { cpuWindowInput:emit(value: "{{windowSec}}"); }
 		cpuPopoverOpen:emit(value: next);
 	}
 
-	replace Function is closeWindowPopover(){
-		cpuPopoverOpen:emit(value: false);
-	}
-
-	replace Function is applyPendingWindowSeconds(){
-		applyWindowSeconds(raw: cpuWindowInput:current());
-	}
-
-	replace Function is onWindowInputChange(String is raw){
-		cpuWindowInput:emit(value: raw);
-	}
+	replace Function is closeWindowPopover(){ cpuPopoverOpen:emit(value: false); }
+	replace Function is applyPendingWindowSeconds(){ applyWindowSeconds(raw: cpuWindowInput:current()); }
+	replace Function is onWindowInputChange(String is raw){ cpuWindowInput:emit(value: raw); }
 
 	replace Function is applyWindowSeconds(String is raw){
-		local Int is parsed: FormatUtil:parsePositiveInt(raw: raw:trim());
+		local Int is parsed: FormatUtil:parsePositiveInt(raw: raw);
 		if { parsed > 0 } then {
 			if { parsed < 5 } then { parsed: 5; }
 			if { parsed > 3600 } then { parsed: 3600; }

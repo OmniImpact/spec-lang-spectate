@@ -6,9 +6,9 @@ Class of IShellCoordinator is ShellCoordinator{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', ThemePreset],
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, StringListEmitter, TextEmitter]],
-		['specLangSpectate', 'coordinator', 'interfaces', [IShellCoordinator, IShellSettingsStore]],
+		['specLangSpectate', 'coordinator', 'interfaces', [IIconProvider, IRefreshListener, IShellCoordinator, IShellSettingsStore]],
+		['specLangSpectate', 'model', AppTheme],
 		['specLangSpectate', 'util', [MonitorIcons, MonitorLabels, MonitorTab, RefreshRate]]
 	];
 
@@ -35,15 +35,15 @@ Class of IShellCoordinator is ShellCoordinator{
 		RefreshRate:SLOW_10S
 	];
 	local IShellSettingsStore is store;
-	local Function(Int) is onRefreshMsChanged: local Function(Int is _ms){};
+	local IIconProvider is icons;
+	local [IRefreshListener] is refreshListeners: [];
 	replace StringListEmitter is tabTitles: (initial: titles);
 	replace IntEmitter is selectedTab: (initial: 2);
 	replace StringListEmitter is refreshRateOptions: (initial: ShellCoordinator:buildRateLabels(list: rates));
 	replace IntEmitter is refreshRateIndex: (initial: ShellCoordinator:indexForRateMs(list: rates, targetMs: RefreshRate:NORMAL_1S:value()));
-	replace EnumEmitter of ThemePreset is themePreset: (initial: ThemePreset:LIGHT);
-	replace BoolEmitter is isDarkTheme: (initial: false);
-	replace BoolEmitter is isLightTheme: isDarkTheme:not();
-	replace TextEmitter is themeLabel: isDarkTheme:mapText(whenTrue: MonitorLabels:DARK, whenFalse: MonitorLabels:LIGHT);
+	replace EnumEmitter of AppTheme is theme: (initial: AppTheme:LIGHT);
+	replace TextEmitter is themeLabel: (initial: MonitorLabels:LIGHT);
+	replace TextEmitter is themeIcon: (initial: '');
 	replace BoolEmitter is aboutOpen: (initial: false);
 	replace TextEmitter is shortcutHint: (initial: ShellCoordinator:hintForTab(tab: MonitorTab:ACTIVITY_MONITOR));
 
@@ -83,17 +83,14 @@ Class of IShellCoordinator is ShellCoordinator{
 		return 2;
 	}
 
-	## Initializes [ShellCoordinator] with [store] and optional [onRefreshMsChanged] callback.
-	##
-	## @param store: Shell settings persistence port.
-	## @param onRefreshMsChanged: Optional callback invoked when the user changes the refresh interval.
+	## Initializes [ShellCoordinator] with [store] and [icons].
 	replace Function is init(
 		IShellSettingsStore is store,
-		Function(Int) is onRefreshMsChanged: local Function(Int is _ms){}
+		IIconProvider is icons
 	){
 		:store: store;
-		:onRefreshMsChanged: onRefreshMsChanged;
-		applyThemeState(preset: store:loadThemePreset());
+		:icons: icons;
+		applyThemeState(next: store:loadTheme());
 		local Int is savedRate: store:loadRefreshRateMs();
 		refreshRateIndex:emit(value: ShellCoordinator:indexForRateMs(list: rates, targetMs: savedRate));
 		local Int is savedTab: store:loadSelectedTab();
@@ -103,20 +100,29 @@ Class of IShellCoordinator is ShellCoordinator{
 		}
 	}
 
-	local Function is applyThemeState(ThemePreset is preset){
-		local Boolean is isDark: preset == ThemePreset:DARK;
-		themePreset:emit(value: preset);
-		isDarkTheme:emit(value: isDark);
+	## Registers an [IRefreshListener] notified whenever the user selects a new refresh interval.
+	Function is addRefreshListener(IRefreshListener is listener){
+		refreshListeners:push(item: listener);
+	}
+
+	## Returns the currently active [MonitorTab].
+	Function of MonitorTab is activeTab(){
+		return tabs:get(index: selectedTab:current(), default: MonitorTab:ACTIVITY_MONITOR);
+	}
+
+	local Function is applyThemeState(AppTheme is next){
+		local Boolean is isDark: next == AppTheme:DARK;
+		theme:emit(value: next);
+		themeLabel:emit(value: if { isDark } then { MonitorLabels:DARK } else { MonitorLabels:LIGHT });
+		themeIcon:emit(value: icons:icon(path: if { isDark } then { MonitorIcons:MOON } else { MonitorIcons:SUN }));
 	}
 
 	replace Function of Int is refreshRateMs(){
 		rates:get(index: refreshRateIndex:current(), default: RefreshRate:NORMAL_1S):value()
 	}
 
-	replace Function of String is sunIcon(){ MonitorIcons:load(path: MonitorIcons:SUN) }
-	replace Function of String is moonIcon(){ MonitorIcons:load(path: MonitorIcons:MOON) }
-	replace Function of String is aboutIcon(){ MonitorIcons:load(path: MonitorIcons:ABOUT) }
-	replace Function of String is refreshIcon(){ MonitorIcons:load(path: MonitorIcons:REFRESH_CLOCK) }
+	replace Function of String is aboutIcon(){ icons:icon(path: MonitorIcons:ABOUT) }
+	replace Function of String is refreshIcon(){ icons:icon(path: MonitorIcons:REFRESH_CLOCK) }
 
 	replace Function is onTabChange(Int is idx){
 		if { idx < 0 || idx >= titles:length() } then { return; }
@@ -130,16 +136,16 @@ Class of IShellCoordinator is ShellCoordinator{
 		refreshRateIndex:emit(value: idx);
 		local Int is ms: rates:get(index: idx, default: RefreshRate:NORMAL_1S):value();
 		store:saveRefreshRateMs(ms: ms);
-		local Function(Int) is cb: onRefreshMsChanged;
-		cb(ms);
+		times refreshListeners:length() { (Int is i)
+			refreshListeners:get(index: i):onRefreshMsChanged(ms: ms);
+		}
 	}
 
 	replace Function is toggleTheme(){
-		local ThemePreset is next: if({ themePreset:current() == ThemePreset:DARK }, { ThemePreset:LIGHT }, { ThemePreset:DARK });
-		applyThemeState(preset: next);
-		store:saveThemePreset(preset: next);
+		local AppTheme is next: if({ theme:current() == AppTheme:DARK }, { AppTheme:LIGHT }, { AppTheme:DARK });
+		applyThemeState(next: next);
+		store:saveTheme(theme: next);
 	}
 
 	replace Function is openAbout(){ aboutOpen:emit(value: true); }
-	replace Function is closeAbout(){ aboutOpen:emit(value: false); }
 }

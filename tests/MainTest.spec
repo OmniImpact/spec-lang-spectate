@@ -1,31 +1,37 @@
 #! specunit: suite
-#! Headless unit tests for all Spectate coordinators, models, and utilities.
+#! Headless unit tests for all Spectate coordinators, adapters, models, and utilities.
 
-## Headless test suite exercising every Spectate coordinator through fake outbound ports.
+## Headless test suite exercising Spectate coordinators and View adapters through fake outbound ports.
 Class of SpecUnitTest is MainTest{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
 
 	merge [[String]] is using: [
 		['base', 'chart', ChartSeries],
+		['base', 'data', [JsonMapOptions, JsonMapper]],
 		['base', 'fabric', ThemePreset],
-		['base', 'struct', Array],
+		['base', 'signal', ListEmitter],
+		['base', 'struct', [Array, Map]],
 		['base', 'sys', [DiskIoStats, DiskPartition, GpuStats, HardwareInfo, HostStatus, MemoryStats, NetInterfaceStats, ProcessAction, ProcessInfo]],
-		['base', 'wardrobe', [TableRow, ToastKind, TreeNode]],
+		['base', 'wardrobe', [ToastKind, TreeNode]],
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
+		['specLangSpectate', 'adapter', [ChartUiAdapter, ProcessUiAdapter, ThemeMapper]],
 		['specLangSpectate', 'coordinator', [
-			ActivityCoordinator, DiskCoordinator, MiniMonitorCoordinator, ProcessCoordinator, ShellCoordinator, SystemNetworkCoordinator
+			ActivityCoordinator, DiskCoordinator, MiniMonitorCoordinator, MiniMonitorManager,
+			ProcessCoordinator, ShellCoordinator, ShortcutRouter, SystemNetworkCoordinator
 		]],
 		['specLangSpectate', 'model', [
-			CoreCpuSnapshot, DiskIoRow, DiskSnapshot, DiskVolumeRow, MiniProcessCardRow, NetInterfaceRow, NetworkSnapshot, ProcessDetailSnapshot, ProcessSnapshot
+			AppSettingsDoc, AppTheme, ChartSeriesData, ChartSeriesRole, CoreCpuSnapshot, DiskIoRow,
+			DiskSnapshot, DiskVolumeRow, MiniProcessCardRow, NetInterfaceRow, NetworkSnapshot,
+			NoticeKind, ProcessDetailSnapshot, ProcessGridRow, ProcessSnapshot, ProcessTreeRow
 		]],
-		['specLangSpectate', 'util', [FormatUtil, ProcessTreeBuilder]]
+		['specLangSpectate', 'util', [CpuLoadLevel, FormatUtil, ProcessTreeBuilder]]
 	];
 
 	replace [Str] is testGroup: ['specLangSpectate'];
 	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testCoordinatorTabs(){
-		local ShellCoordinator is shell: (store: FakeSettingsStore());
+		local ShellCoordinator is shell: (store: FakeSettingsStore(), icons: FakeIcons());
 		local [String] is titles: shell:tabTitles:current();
 		Assert:areEqualInt(5, titles:length());
 		Assert:areEqualString('Process Tree', titles:get(index: 0, default: ''));
@@ -48,33 +54,33 @@ Class of SpecUnitTest is MainTest{
 	}
 
 	Function is testThemeToggleAndPersist(){
-		local FakeSettingsStore is store: (preset: ThemePreset:LIGHT);
-		local ShellCoordinator is shell: (store: store);
-		Assert:isTrue(shell:themePreset:current() == ThemePreset:LIGHT);
+		local FakeSettingsStore is store: (theme: AppTheme:LIGHT);
+		local ShellCoordinator is shell: (store: store, icons: FakeIcons());
+		Assert:isTrue(shell:theme:current() == AppTheme:LIGHT);
 		Assert:areEqualString('Light', shell:themeLabel:current());
+		Assert:isTrue(ThemeMapper:toPreset(theme: shell:theme:current()) == ThemePreset:LIGHT);
 
 		shell:toggleTheme();
-		Assert:isTrue(shell:themePreset:current() == ThemePreset:DARK);
+		Assert:isTrue(shell:theme:current() == AppTheme:DARK);
 		Assert:areEqualString('Dark', shell:themeLabel:current());
-		Assert:isTrue(store:savedPreset == ThemePreset:DARK);
+		Assert:isTrue(store:savedTheme == AppTheme:DARK);
+		Assert:isTrue(ThemeMapper:toPreset(theme: shell:theme:current()) == ThemePreset:DARK);
 
 		shell:toggleTheme();
-		Assert:isTrue(shell:themePreset:current() == ThemePreset:LIGHT);
+		Assert:isTrue(shell:theme:current() == AppTheme:LIGHT);
 		Assert:areEqualString('Light', shell:themeLabel:current());
-		Assert:isTrue(store:savedPreset == ThemePreset:LIGHT);
+		Assert:isTrue(store:savedTheme == AppTheme:LIGHT);
 	}
 
 	Function is testAboutDialogState(){
-		local ShellCoordinator is shell: (store: FakeSettingsStore());
+		local ShellCoordinator is shell: (store: FakeSettingsStore(), icons: FakeIcons());
 		Assert:isFalse(shell:aboutOpen:current());
 		shell:openAbout();
 		Assert:isTrue(shell:aboutOpen:current());
-		shell:closeAbout();
-		Assert:isFalse(shell:aboutOpen:current());
 	}
 
 	Function is testRefreshRateSelection(){
-		local ShellCoordinator is shell: (store: FakeSettingsStore());
+		local ShellCoordinator is shell: (store: FakeSettingsStore(), icons: FakeIcons());
 		local [String] is opts: shell:refreshRateOptions:current();
 		Assert:areEqualInt(6, opts:length());
 		Assert:areEqualString('0.2s', opts:get(index: 0, default: ''));
@@ -101,28 +107,33 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 20, ppid: 10, name: 'spectate', user: 'daniel', group: 'daniel'),
 			ProcessInfo(pid: 99, ppid: 50, name: 'orphan', user: 'nobody', group: 'nogroup')
 		]);
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs));
-		local [TreeNode] is roots: proc:processTreeRoots:current();
+		local ProcessCoordinator is proc: (
+			processProvider: FakeProcessProvider(procs: procs),
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			navigator: FakeNavigator()
+		);
+		local [ProcessTreeRow] is roots: proc:processTreeRoots:current();
 		Assert:areEqualInt(2, roots:length());
-		local TreeNode is initNode: roots:get(index: 0, default: TreeNode());
-		Assert:areEqualString('init', initNode:label);
-		Assert:areEqualInt(3, initNode:columns:length());
-		Assert:areEqualString('root', initNode:columns:get(index: 0, default: ''));
-		Assert:areEqualString('root', initNode:columns:get(index: 1, default: ''));
-		Assert:areEqualString('1', initNode:columns:get(index: 2, default: ''));
-		Assert:isTrue(initNode:expandable);
-		Assert:areEqualInt(1, initNode:children:length());
-		local TreeNode is shellNode: initNode:children:get(index: 0);
-		Assert:areEqualString('shell', shellNode:label);
-		Assert:areEqualInt(1, shellNode:children:length());
-		Assert:areEqualString('spectate', shellNode:children:get(index: 0):label);
-		Assert:areEqualString('daniel', shellNode:children:get(index: 0):columns:get(index: 0, default: ''));
-		Assert:areEqualString('20', shellNode:children:get(index: 0):columns:get(index: 2, default: ''));
-		Assert:areEqualString('orphan', roots:get(index: 1, default: TreeNode()):label);
-		local [TableRow] is rows: proc:processGridRows:current();
+		local ProcessTreeRow is initNode: roots:get(index: 0, default: ProcessTreeRow());
+		Assert:areEqualString('init', initNode:label());
+		Assert:areEqualInt(3, initNode:columns():length());
+		Assert:areEqualString('root', initNode:columns():get(index: 0, default: ''));
+		Assert:areEqualString('root', initNode:columns():get(index: 1, default: ''));
+		Assert:areEqualString('1', initNode:columns():get(index: 2, default: ''));
+		Assert:isTrue(initNode:expandable());
+		Assert:areEqualInt(1, initNode:children():length());
+		local ProcessTreeRow is shellNode: initNode:children():get(index: 0);
+		Assert:areEqualString('shell', shellNode:label());
+		Assert:areEqualInt(1, shellNode:children():length());
+		Assert:areEqualString('spectate', shellNode:children():get(index: 0):label());
+		Assert:areEqualString('daniel', shellNode:children():get(index: 0):columns():get(index: 0, default: ''));
+		Assert:areEqualString('20', shellNode:children():get(index: 0):columns():get(index: 2, default: ''));
+		Assert:areEqualString('orphan', roots:get(index: 1, default: ProcessTreeRow()):label());
+		local [ProcessGridRow] is rows: proc:processGridRows:current();
 		Assert:areEqualInt(4, rows:length());
-		local TableRow is tr0: rows:get(index: 0, default: TableRow());
-		local Array of String is r0: tr0:cells;
+		local ProcessGridRow is tr0: rows:get(index: 0, default: ProcessGridRow());
+		local [String] is r0: tr0:cells();
 		Assert:areEqualInt(7, r0:length());
 		Assert:areEqualString('1', r0:get(index: 0, default: ''));
 		Assert:areEqualString('init', r0:get(index: 1, default: ''));
@@ -131,11 +142,11 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualString('0', r0:get(index: 4, default: ''));
 		Assert:areEqualString('0.0%', r0:get(index: 5, default: ''));
 		Assert:areEqualString('2.5 MB', r0:get(index: 6, default: ''));
-		Assert:areEqualString('1', tr0:rowKey);
-		Assert:areEqualInt(1, tr0:sortNums:get(index: 0, default: 0));
-		Assert:areEqualInt(0, tr0:sortNums:get(index: 4, default: 0));
-		Assert:areEqualInt(0, tr0:sortNums:get(index: 5, default: 0));
-		Assert:areEqualInt(2560, tr0:sortNums:get(index: 6, default: 0));
+		Assert:areEqualString('1', tr0:key());
+		Assert:areEqualInt(1, tr0:sortValues():get(index: 0, default: 0.0) as Int);
+		Assert:areEqualInt(0, tr0:sortValues():get(index: 4, default: 0.0) as Int);
+		Assert:areEqualInt(0, tr0:sortValues():get(index: 5, default: 0.0) as Int);
+		Assert:areEqualInt(2560, tr0:sortValues():get(index: 6, default: 0.0) as Int);
 	}
 
 	## Verifies self-parent tree safety, confirm auto-cancel on PID exit, and tree toggle/select.
@@ -144,18 +155,22 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 7, ppid: 7, name: 'self-parent', user: 'alice', group: 'alice'),
 			ProcessInfo(pid: 42, ppid: 7, name: 'worker', user: 'alice', group: 'alice')
 		]);
-		local Array of TreeNode is built: ProcessTreeBuilder:build(procs: procs);
+		local [ProcessTreeRow] is built: ProcessTreeBuilder:build(procs: procs);
 		Assert:areEqualInt(1, built:length());
-		Assert:areEqualString('self-parent', built:get(index: 0, default: TreeNode()):label);
-		Assert:areEqualInt(1, built:get(index: 0, default: TreeNode()):children:length());
+		Assert:areEqualString('self-parent', built:get(index: 0, default: ProcessTreeRow()):label());
+		Assert:areEqualInt(1, built:get(index: 0, default: ProcessTreeRow()):children():length());
 
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, myPid: 999, userName: 'alice'));
-		proc:onTreeNodeSelect(node: TreeNode(id: '42', label: 'worker'));
+		local ProcessCoordinator is proc: (
+			processProvider: FakeProcessProvider(procs: procs, myPid: 999, userName: 'alice'),
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			navigator: FakeNavigator()
+		);
+		proc:onTreeNodeSelect(id: '42');
 		Assert:areEqualInt(42, proc:selectedPid:current());
 		proc:terminateSelected();
 		Assert:isTrue(proc:confirmVisible:current());
 
-		# Target PID 42 exits on next snapshot -> pending confirmation auto-cancels.
 		local ProcessSnapshot is nextSnap: (
 			procs: Array([ProcessInfo(pid: 7, ppid: 7, name: 'self-parent', user: 'alice', group: 'alice')]),
 			cpuUs: Array([0]),
@@ -171,7 +186,12 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 1, ppid: 0, name: 'init', user: 'root', group: 'root'),
 			ProcessInfo(pid: 10, ppid: 1, name: 'shell', user: 'daniel', group: 'daniel')
 		]);
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, cores: 2));
+		local ProcessCoordinator is proc: (
+			processProvider: FakeProcessProvider(procs: procs, cores: 2),
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			navigator: FakeNavigator()
+		);
 		local ProcessSnapshot is baseSnap: (
 			procs: procs,
 			cpuUs: Array([1000000, 100000]),
@@ -179,12 +199,10 @@ Class of SpecUnitTest is MainTest{
 			sampledAtMs: 1000
 		);
 		proc:applySnapshot(snap: baseSnap);
-		local TreeNode is first: proc:processTreeRoots:current():get(index: 0, default: TreeNode());
-		Assert:isTrue(first:expanded);
-		first:expanded: false;
-		proc:onTreeNodeToggle(node: first);
+		local ProcessTreeRow is first: proc:processTreeRoots:current():get(index: 0, default: ProcessTreeRow());
+		Assert:isTrue(first:expanded());
+		proc:onTreeNodeToggle(id: first:id(), expanded: false);
 
-		# 1s elapsed on 2 cores: pid 1 used 0.5s (= 25.0%), pid 10 used 0.2s (= 10.0%), total = 35.0%
 		local ProcessSnapshot is snap: (
 			procs: procs,
 			cpuUs: Array([1500000, 300000]),
@@ -192,19 +210,19 @@ Class of SpecUnitTest is MainTest{
 			sampledAtMs: 2000
 		);
 		proc:applySnapshot(snap: snap);
-		local TreeNode is refreshed: proc:processTreeRoots:current():get(index: 0, default: TreeNode());
-		Assert:isFalse(refreshed:expanded);
-		local TableRow is tr0: proc:processGridRows:current():get(index: 0, default: TableRow());
-		Assert:areEqualString('25.0%', tr0:cells:get(index: 5, default: ''));
-		Assert:areEqualString('1.0 GB', tr0:cells:get(index: 6, default: ''));
-		Assert:areEqualInt(250, tr0:sortNums:get(index: 5, default: 0));
-		Assert:areEqualInt(1048576, tr0:sortNums:get(index: 6, default: 0));
-		Assert:areEqualInt(-1, tr0:rowTintKind);
-		local TableRow is tr1: proc:processGridRows:current():get(index: 1, default: TableRow());
-		Assert:areEqualString('10.0%', tr1:cells:get(index: 5, default: ''));
-		Assert:areEqualInt(100, tr1:sortNums:get(index: 5, default: 0));
-		Assert:areEqualInt(524288, tr1:sortNums:get(index: 6, default: 0));
-		Assert:areEqualInt(3, tr1:rowTintKind);
+		local ProcessTreeRow is refreshed: proc:processTreeRoots:current():get(index: 0, default: ProcessTreeRow());
+		Assert:isFalse(refreshed:expanded());
+		local ProcessGridRow is tr0: proc:processGridRows:current():get(index: 0, default: ProcessGridRow());
+		Assert:areEqualString('25.0%', tr0:cells():get(index: 5, default: ''));
+		Assert:areEqualString('1.0 GB', tr0:cells():get(index: 6, default: ''));
+		Assert:areEqualInt(250, tr0:sortValues():get(index: 5, default: 0.0) as Int);
+		Assert:areEqualInt(1048576, tr0:sortValues():get(index: 6, default: 0.0) as Int);
+		Assert:isTrue(tr0:loadLevel() == CpuLoadLevel:HIGH);
+		local ProcessGridRow is tr1: proc:processGridRows:current():get(index: 1, default: ProcessGridRow());
+		Assert:areEqualString('10.0%', tr1:cells():get(index: 5, default: ''));
+		Assert:areEqualInt(100, tr1:sortValues():get(index: 5, default: 0.0) as Int);
+		Assert:areEqualInt(524288, tr1:sortValues():get(index: 6, default: 0.0) as Int);
+		Assert:isTrue(tr1:loadLevel() == CpuLoadLevel:MODERATE);
 		Assert:areEqualString('2 · 35.0% CPU · 1.5 GB', proc:processSummary:current());
 	}
 
@@ -215,15 +233,19 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 3, ppid: 0, name: 'mod', user: 'root', group: 'root'),
 			ProcessInfo(pid: 4, ppid: 0, name: 'high', user: 'root', group: 'root')
 		]);
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, cores: 1));
+		local ProcessCoordinator is proc: (
+			processProvider: FakeProcessProvider(procs: procs, cores: 1),
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			navigator: FakeNavigator()
+		);
 		proc:applySnapshot(snap: ProcessSnapshot(procs: procs, cpuUs: Array([0, 0, 0, 0]), memKb: Array([0, 0, 0, 0]), sampledAtMs: 1000));
-		# 1s elapsed on 1 core: 0.0%, 0.5%, 5.0%, 25.0%
 		proc:applySnapshot(snap: ProcessSnapshot(procs: procs, cpuUs: Array([0, 5000, 50000, 250000]), memKb: Array([0, 0, 0, 0]), sampledAtMs: 2000));
-		local [TableRow] is rows: proc:processGridRows:current();
-		Assert:areEqualInt(0, rows:get(index: 0, default: TableRow()):rowTintKind);
-		Assert:areEqualInt(2, rows:get(index: 1, default: TableRow()):rowTintKind);
-		Assert:areEqualInt(3, rows:get(index: 2, default: TableRow()):rowTintKind);
-		Assert:areEqualInt(-1, rows:get(index: 3, default: TableRow()):rowTintKind);
+		local [ProcessGridRow] is rows: proc:processGridRows:current();
+		Assert:isTrue(rows:get(index: 0, default: ProcessGridRow()):loadLevel() == CpuLoadLevel:IDLE);
+		Assert:isTrue(rows:get(index: 1, default: ProcessGridRow()):loadLevel() == CpuLoadLevel:LOW);
+		Assert:isTrue(rows:get(index: 2, default: ProcessGridRow()):loadLevel() == CpuLoadLevel:MODERATE);
+		Assert:isTrue(rows:get(index: 3, default: ProcessGridRow()):loadLevel() == CpuLoadLevel:HIGH);
 	}
 
 	Function is testProcessActionsAndConfirmation(){
@@ -232,39 +254,44 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 200, ppid: 1, name: 'spectate', user: 'daniel', group: 'daniel')
 		]);
 		local FakeProcessProvider is prov: (procs: procs, supportedMask: 2 | 4 | 8, myPid: 200, cores: 1);
-		local ProcessCoordinator is proc: (processProvider: prov);
-		Assert:areEqualInt(3, proc:supportedActions():length());
-		Assert:isTrue(proc:supportedActions():get(index: 0, default: ProcessAction:KILL) == ProcessAction:PAUSE);
-		Assert:isTrue(proc:supportedActions():get(index: 1, default: ProcessAction:KILL) == ProcessAction:RESUME);
-		Assert:isTrue(proc:supportedActions():get(index: 2, default: ProcessAction:KILL) == ProcessAction:KILL);
+		local ProcessCoordinator is proc: (
+			processProvider: prov,
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			navigator: FakeNavigator()
+		);
+		Assert:isTrue(proc:canPause());
+		Assert:isTrue(proc:canResume());
+		Assert:isTrue(proc:canKill());
+		Assert:isFalse(proc:canTerminate());
 
-		proc:onProcessAction(action: ProcessAction:KILL);
+		proc:killSelected();
 		Assert:isFalse(proc:confirmVisible:current());
 
 		proc:onGridKeySelect(key: '100');
 		Assert:areEqualInt(100, proc:selectedPid:current());
-		proc:onProcessAction(action: ProcessAction:PAUSE);
+		proc:pauseSelected();
 		Assert:isTrue(proc:confirmVisible:current());
 		Assert:areEqualString('Pause process?', proc:confirmTitle:current());
 		Assert:areEqualString('Pause', proc:confirmActionLabel:current());
-		Assert:isTrue(proc:confirmKind:current() == ToastKind:WARNING);
+		Assert:isTrue(proc:confirmKind:current() == NoticeKind:WARNING);
 		proc:cancelPendingAction();
 		Assert:isFalse(proc:confirmVisible:current());
 		Assert:areEqualInt(0, prov:lastActionPid);
 
-		proc:onProcessAction(action: ProcessAction:KILL);
+		proc:killSelected();
 		Assert:isTrue(proc:confirmVisible:current());
-		Assert:isTrue(proc:confirmKind:current() == ToastKind:ERROR);
+		Assert:isTrue(proc:confirmKind:current() == NoticeKind:ERROR);
 		proc:confirmPendingAction();
 		Assert:isFalse(proc:confirmVisible:current());
 		Assert:areEqualInt(100, prov:lastActionPid);
 		Assert:isTrue(prov:lastAction == ProcessAction:KILL);
 
 		proc:onGridKeySelect(key: '200');
-		proc:onProcessAction(action: ProcessAction:PAUSE);
+		proc:pauseSelected();
 		Assert:isTrue(proc:confirmVisible:current());
 		Assert:areEqualString('Pause Spectate?', proc:confirmTitle:current());
-		Assert:isTrue(proc:confirmKind:current() == ToastKind:ERROR);
+		Assert:isTrue(proc:confirmKind:current() == NoticeKind:ERROR);
 		Assert:isTrue(proc:confirmMessage:current():contains(needle: 'Spectate itself'));
 		proc:cancelPendingAction();
 
@@ -278,25 +305,30 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 42, ppid: 1, name: 'spectate', user: 'daniel', group: 'daniel'),
 			ProcessInfo(pid: 99, ppid: 1, name: 'firefox-esr', user: 'daniel', group: 'daniel')
 		]);
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, cores: 1));
+		local ProcessCoordinator is proc: (
+			processProvider: FakeProcessProvider(procs: procs, cores: 1),
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			navigator: FakeNavigator()
+		);
 		Assert:areEqualInt(3, proc:processGridRows:current():length());
 
 		proc:onSearchQueryChange(query: 'SPEC');
 		Assert:areEqualInt(1, proc:processGridRows:current():length());
-		Assert:areEqualString('spectate', proc:processGridRows:current():get(index: 0, default: TableRow()):cells:get(index: 1, default: ''));
+		Assert:areEqualString('spectate', proc:processGridRows:current():get(index: 0, default: ProcessGridRow()):cells():get(index: 1, default: ''));
 		Assert:areEqualString('3 · 0.0% CPU · 0.0 GB', proc:processSummary:current());
 
 		proc:onSearchQueryChange(query: 'spctat');
 		Assert:areEqualInt(1, proc:processGridRows:current():length());
-		Assert:areEqualString('spectate', proc:processGridRows:current():get(index: 0, default: TableRow()):cells:get(index: 1, default: ''));
+		Assert:areEqualString('spectate', proc:processGridRows:current():get(index: 0, default: ProcessGridRow()):cells():get(index: 1, default: ''));
 
 		proc:onSearchQueryChange(query: 'firfx');
 		Assert:areEqualInt(1, proc:processGridRows:current():length());
-		Assert:areEqualString('firefox-esr', proc:processGridRows:current():get(index: 0, default: TableRow()):cells:get(index: 1, default: ''));
+		Assert:areEqualString('firefox-esr', proc:processGridRows:current():get(index: 0, default: ProcessGridRow()):cells():get(index: 1, default: ''));
 
 		proc:onSearchQueryChange(query: '42');
 		Assert:areEqualInt(1, proc:processGridRows:current():length());
-		Assert:areEqualString('42', proc:processGridRows:current():get(index: 0, default: TableRow()):rowKey);
+		Assert:areEqualString('42', proc:processGridRows:current():get(index: 0, default: ProcessGridRow()):key());
 
 		proc:onSearchQueryChange(query: '');
 		Assert:areEqualInt(3, proc:processGridRows:current():length());
@@ -310,6 +342,8 @@ Class of SpecUnitTest is MainTest{
 			cpuTempProvider: FakeCpuTempProvider(tempC: 60.0),
 			cpuFreqProvider: FakeCpuFreqProvider(mhz: 3450),
 			settingsStore: FakeSettingsStore(),
+			hardwareProvider: FakeHardwareProvider(),
+			icons: FakeIcons(),
 			refreshMs: 1000
 		);
 		Assert:areEqualString('30s', act:cpuWindowLabel:current());
@@ -320,7 +354,6 @@ Class of SpecUnitTest is MainTest{
 		act:applyWindowSeconds(raw: '12');
 		Assert:isFalse(act:cpuPopoverOpen:current());
 		Assert:areEqualString('12s', act:cpuWindowLabel:current());
-		Assert:areEqualInt(12, act:maxSamples());
 		act:toggleCoreBars();
 		Assert:isTrue(act:showCoreBars:current());
 		act:applySnapshot(snap: CoreCpuSnapshot(coreTotals: Array([1000, 1000]), coreIdles: Array([800, 500]), sampledAtMs: 1000));
@@ -337,15 +370,14 @@ Class of SpecUnitTest is MainTest{
 			cpuTempProvider: FakeCpuTempProvider(tempC: 60.0),
 			cpuFreqProvider: FakeCpuFreqProvider(mhz: 3450),
 			settingsStore: FakeSettingsStore(),
+			hardwareProvider: FakeHardwareProvider(),
+			icons: FakeIcons(),
 			refreshMs: 1000
 		);
-		# No GPU present -> GPU charts remain empty.
 		Assert:areEqualInt(0, act:gpuUsageSeries:current():length());
 		Assert:areEqualInt(0, act:gpuMemorySeries:current():length());
-		# Memory snapshot -> 3 stacked series (Used, Buffers, Cached).
 		act:applyMemorySnapshot(snap: MemoryStats(totalKb: 10000, freeKb: 4000, availableKb: 6000, buffersKb: 1000, cachedKb: 2000));
 		Assert:areEqualInt(3, act:memorySeries:current():length());
-		# GPU present with VRAM -> both GPU charts emit 1 series.
 		act:applyGpuSnapshot(snap: GpuStats(present: true, usagePct: 42.0, vramUsedBytes: 1024, vramTotalBytes: 4096));
 		Assert:areEqualInt(1, act:gpuUsageSeries:current():length());
 		Assert:areEqualInt(1, act:gpuMemorySeries:current():length());
@@ -360,6 +392,8 @@ Class of SpecUnitTest is MainTest{
 			cpuTempProvider: FakeCpuTempProvider(tempC: 62.0),
 			cpuFreqProvider: FakeCpuFreqProvider(mhz: 3450),
 			settingsStore: st,
+			hardwareProvider: FakeHardwareProvider(),
+			icons: FakeIcons(),
 			refreshMs: 1000
 		);
 		Assert:isFalse(act:showCpuTemp:current());
@@ -376,10 +410,9 @@ Class of SpecUnitTest is MainTest{
 	}
 
 	Function is testShellSettingsPersistenceAndHardwareTitles(){
-		local FakeSettingsStore is st: (preset: ThemePreset:DARK, refreshMs: 200, selectedTab: 2, windowSec: 45, showCoreBars: true);
-		local ShellCoordinator is shell: (store: st);
-		Assert:isTrue(shell:isDarkTheme:current());
-		Assert:isFalse(shell:isLightTheme:current());
+		local FakeSettingsStore is st: (theme: AppTheme:DARK, refreshMs: 200, selectedTab: 2, windowSec: 45, showCoreBars: true);
+		local ShellCoordinator is shell: (store: st, icons: FakeIcons());
+		Assert:isTrue(shell:theme:current() == AppTheme:DARK);
 		Assert:areEqualInt(200, shell:refreshRateMs());
 		Assert:areEqualInt(2, shell:selectedTab:current());
 		shell:onTabChange(idx: 3);
@@ -394,7 +427,8 @@ Class of SpecUnitTest is MainTest{
 			cpuTempProvider: FakeCpuTempProvider(tempC: 55.0),
 			cpuFreqProvider: FakeCpuFreqProvider(mhz: 2800),
 			settingsStore: st,
-			hardwareInfo: HardwareInfo(cpuModel: 'TestCPU', gpuModel: 'TestGPU', osName: 'TestOS 1.0'),
+			hardwareProvider: FakeHardwareProvider(info: HardwareInfo(cpuModel: 'TestCPU', gpuModel: 'TestGPU', osName: 'TestOS 1.0')),
+			icons: FakeIcons(),
 			refreshMs: 1000
 		);
 		Assert:areEqualString('45s', act:cpuWindowLabel:current());
@@ -408,13 +442,12 @@ Class of SpecUnitTest is MainTest{
 			DiskPartition(device: '/dev/nvme0n1p2', mount: '/', fsType: 'ext4', totalBytes: 107374182400, usedBytes: 53687091200, availBytes: 53687091200)
 		]);
 		local FakeDiskProvider is diskProv: (partitions: parts, hasIo: true);
-		local DiskCoordinator is disk: (diskProvider: diskProv);
+		local DiskCoordinator is disk: (diskProvider: diskProv, clock: FakeClock());
 		local Array of DiskIoStats is io0: Array([
 			DiskIoStats(device: 'nvme0n1', reads: 100, writes: 50, readBytes: 0, writeBytes: 0, ioMs: 1000),
 			DiskIoStats(device: 'sda', reads: 10, writes: 5, readBytes: 0, writeBytes: 0, ioMs: 0)
 		]);
 		disk:applySnapshot(snap: DiskSnapshot(partitions: parts, ioStats: io0, sampledAtMs: 1000));
-		# 1s elapsed: nvme0n1 matches /dev/nvme0n1p2 via parent strip; sda is unmatched.
 		local Array of DiskIoStats is io1: Array([
 			DiskIoStats(device: 'nvme0n1', reads: 120, writes: 60, readBytes: 10485760, writeBytes: 5242880, ioMs: 1250),
 			DiskIoStats(device: 'sda', reads: 10, writes: 5, readBytes: 0, writeBytes: 0, ioMs: 0)
@@ -423,15 +456,15 @@ Class of SpecUnitTest is MainTest{
 		local [DiskVolumeRow] is vols: disk:volumes:current();
 		Assert:areEqualInt(1, vols:length());
 		local DiskVolumeRow is v0: vols:get(index: 0, default: DiskVolumeRow());
-		Assert:areEqualString('/', v0:mount);
-		Assert:areEqualString('/dev/nvme0n1p2 · ext4', v0:subtitle);
-		Assert:areEqualString('50.0 GB / 100.0 GB · 50.0 GB free', v0:usageText);
-		Assert:isTrue(v0:hasIo);
-		Assert:areEqualString('nvme0n1', v0:ioDevice);
-		Assert:areEqualString('R 10.0 MB/s · W 5.0 MB/s · 30 IOPS', v0:ioRatesText);
+		Assert:areEqualString('/', v0:mount());
+		Assert:areEqualString('/dev/nvme0n1p2 · ext4', v0:subtitle());
+		Assert:areEqualString('50.0 GB / 100.0 GB · 50.0 GB free', v0:usageText());
+		Assert:isTrue(v0:hasIo());
+		Assert:areEqualString('nvme0n1', v0:ioDevice());
+		Assert:areEqualString('R 10.0 MB/s · W 5.0 MB/s · 30 IOPS', v0:ioRatesText());
 		local [DiskIoRow] is other: disk:unmatchedIo:current();
 		Assert:areEqualInt(1, other:length());
-		Assert:areEqualString('sda', other:get(index: 0, default: DiskIoRow()):device);
+		Assert:areEqualString('sda', other:get(index: 0, default: DiskIoRow()):device());
 		Assert:isTrue(disk:hasUnmatchedIo:current());
 		Assert:areEqualString('1 volume · 50.0 GB / 100.0 GB · R 10.0 MB/s · W 5.0 MB/s', disk:summary:current());
 	}
@@ -443,14 +476,13 @@ Class of SpecUnitTest is MainTest{
 			DiskPartition(device: '/dev/sda1', mount: '/', fsType: 'ext4', totalBytes: 100 * gb, usedBytes: 25 * gb, availBytes: 75 * gb),
 			DiskPartition(device: '/dev/sdb1', mount: '/data', fsType: 'xfs', totalBytes: 200 * gb, usedBytes: 50 * gb, availBytes: 150 * gb)
 		]);
-		local DiskCoordinator is noIo: (diskProvider: FakeDiskProvider(hasIo: false, partitions: twoParts));
+		local DiskCoordinator is noIo: (diskProvider: FakeDiskProvider(hasIo: false, partitions: twoParts), clock: FakeClock());
 		Assert:isFalse(noIo:hasUnmatchedIo:current());
 		Assert:areEqualInt(2, noIo:volumes:current():length());
-		Assert:isFalse(noIo:volumes:current():get(index: 0, default: DiskVolumeRow()):hasIo);
+		Assert:isFalse(noIo:volumes:current():get(index: 0, default: DiskVolumeRow()):hasIo());
 		Assert:isTrue(noIo:summary:current():startsWith(prefix: '2 volumes'));
 
-		# Counter wrap (negative delta) clamps to 0.0 MB/s and busy ratio clamps to 1.0.
-		local DiskCoordinator is wrapDisk: (diskProvider: FakeDiskProvider(hasIo: true, partitions: twoParts));
+		local DiskCoordinator is wrapDisk: (diskProvider: FakeDiskProvider(hasIo: true, partitions: twoParts), clock: FakeClock());
 		wrapDisk:applySnapshot(snap: DiskSnapshot(
 			partitions: twoParts,
 			ioStats: Array([DiskIoStats(device: 'sda', reads: 100, writes: 50, readBytes: 50 * 1048576, writeBytes: 20 * 1048576, ioMs: 500)]),
@@ -462,9 +494,9 @@ Class of SpecUnitTest is MainTest{
 			sampledAtMs: 2000
 		));
 		local DiskVolumeRow is v0: wrapDisk:volumes:current():get(index: 0, default: DiskVolumeRow());
-		Assert:isTrue(v0:hasIo);
-		Assert:areEqualString('R 0.0 MB/s · W 0.0 MB/s · 0 IOPS', v0:ioRatesText);
-		Assert:isTrue(v0:ioActivityRatio <= 1.0);
+		Assert:isTrue(v0:hasIo());
+		Assert:areEqualString('R 0.0 MB/s · W 0.0 MB/s · 0 IOPS', v0:ioRatesText());
+		Assert:isTrue(v0:ioActivityRatio() <= 1.0);
 	}
 
 	Function is testProcessFilter(){
@@ -473,7 +505,12 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 10, ppid: 1, name: 'shell', user: 'daniel', group: 'daniel'),
 			ProcessInfo(pid: 20, ppid: 10, name: 'spectate', user: 'daniel', group: 'daniel')
 		]);
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs, userName: 'daniel', cores: 1));
+		local ProcessCoordinator is proc: (
+			processProvider: FakeProcessProvider(procs: procs, userName: 'daniel', cores: 1),
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			navigator: FakeNavigator()
+		);
 		local [String] is opts: proc:processFilterOptions:current();
 		Assert:areEqualInt(2, opts:length());
 		Assert:areEqualString('User Processes', opts:get(index: 0, default: ''));
@@ -495,7 +532,7 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualInt(1, proc:processFilterIndex:current());
 	}
 
-	## Verifies direct [IProcessCoordinator] action capabilities, intents, and [FormatUtil] edge cases.
+	## Verifies direct [IProcessCoordinator] action capabilities, intents, and strict [FormatUtil] parsing.
 	Function is testProcessActionIntentsAndFormatEdgeCases(){
 		local FakeProcessProvider is prov: (
 			procs: Array([
@@ -505,7 +542,12 @@ Class of SpecUnitTest is MainTest{
 			userName: 'alice',
 			supportedMask: ProcessAction:PAUSE:value() | ProcessAction:KILL:value()
 		);
-		local ProcessCoordinator is proc: (processProvider: prov);
+		local ProcessCoordinator is proc: (
+			processProvider: prov,
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			navigator: FakeNavigator()
+		);
 		Assert:isTrue(proc:canPause());
 		Assert:isTrue(proc:canKill());
 		Assert:isFalse(proc:canReload());
@@ -526,7 +568,17 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualString('2.0 GB', FormatUtil:formatMemoryKb(kb: 2122137));
 		Assert:areEqualInt(-1, FormatUtil:parsePositiveInt(raw: '0'));
 		Assert:areEqualInt(-1, FormatUtil:parsePositiveInt(raw: 'abc'));
+		Assert:areEqualInt(-1, FormatUtil:parsePositiveInt(raw: '12abc'));
 		Assert:areEqualInt(45, FormatUtil:parsePositiveInt(raw: ' 45 '));
+		Assert:areEqualInt(-7, FormatUtil:parseInt(s: '-7'));
+		Assert:areEqualInt(99, FormatUtil:parseInt(s: '7x', default: 99));
+		Assert:areEqualInt(5, FormatUtil:parseUInt(s: '5', default: 99));
+		Assert:areEqualInt(99, FormatUtil:parseUInt(s: '-5', default: 99));
+		Assert:areEqualInt(-1, FormatUtil:parsePid(raw: '0'));
+		Assert:areEqualInt(123, FormatUtil:parsePid(raw: '123'));
+		Assert:areEqualString('1 volume', "1 {{FormatUtil:pluralize(count: 1, singular: 'volume', plural: 'volumes')}}");
+		Assert:areEqualString('2 volumes', "2 {{FormatUtil:pluralize(count: 2, singular: 'volume', plural: 'volumes')}}");
+		Assert:areEqualString('1.5 GB', FormatUtil:formatGbFromMb(mb: 1536));
 		Assert:areEqualString('8 GB', FormatUtil:formatGbCompactFromKb(kb: 8 * 1048576));
 		Assert:areEqualString('1.5 GB', FormatUtil:formatGbCompactFromKb(kb: 1572864));
 		Assert:areEqualString('2d 1h 5m', FormatUtil:formatUptime(seconds: 2 * 86400 + 3600 + 300));
@@ -541,14 +593,15 @@ Class of SpecUnitTest is MainTest{
 			gpuProvider: FakeGpuProvider(),
 			cpuTempProvider: FakeCpuTempProvider(),
 			cpuFreqProvider: FakeCpuFreqProvider(),
-			settingsStore: store
+			settingsStore: store,
+			hardwareProvider: FakeHardwareProvider(),
+			icons: FakeIcons()
 		);
 		Assert:isFalse(act:showSwap:current());
 		act:toggleSwap();
 		Assert:isTrue(act:showSwap:current());
 		Assert:isTrue(store:savedShowSwap);
 
-		# 8 GB total swap, 1.5 GB used (6.5 GB free) -> 18.75% full, "1.5 GB" / "8 GB"
 		act:applyMemorySnapshot(snap: MemoryStats(
 			totalKb: 16 * 1048576, freeKb: 8 * 1048576, availableKb: 10 * 1048576,
 			buffersKb: 1048576, cachedKb: 1048576,
@@ -558,7 +611,6 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualString('8 GB', act:swapTotalLabel:current());
 		Assert:isTrue(act:swapUsedPct:current() > 18.0 && act:swapUsedPct:current() < 19.5);
 
-		# Zero swap configured -> 0.0% full, "0.0 GB" / "0 GB"
 		act:applyMemorySnapshot(snap: MemoryStats(
 			totalKb: 16 * 1048576, freeKb: 8 * 1048576, availableKb: 10 * 1048576,
 			buffersKb: 0, cachedKb: 0, swapTotalKb: 0, swapFreeKb: 0
@@ -583,7 +635,12 @@ Class of SpecUnitTest is MainTest{
 			kernel: '6.8.0',
 			arch: 'x86_64'
 		);
-		local SystemNetworkCoordinator is sn: (provider: prov, hardwareInfo: hw, refreshMs: 1000);
+		local SystemNetworkCoordinator is sn: (
+			provider: prov,
+			hardwareProvider: FakeHardwareProvider(info: hw),
+			clock: FakeClock(),
+			refreshMs: 1000
+		);
 		Assert:areEqualString('workstation', sn:hostnameLabel:current());
 		Assert:areEqualString('Kubuntu 24.04', sn:osLabel:current());
 		Assert:areEqualString('6.8.0', sn:kernelLabel:current());
@@ -593,7 +650,6 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualString('1h 1m 5s', sn:uptimeLabel:current());
 		Assert:areEqualString('0.45 · 0.32 · 0.28', sn:loadAvgLabel:current());
 
-		# Apply two timed snapshots 1s apart: +2 MB RX, +1 MB TX
 		sn:applySnapshot(snap: NetworkSnapshot(
 			hostStatus: HostStatus(uptimeSec: 3666, load1: '0.50', load5: '0.35', load15: '0.29'),
 			interfaces: Array([
@@ -609,49 +665,50 @@ Class of SpecUnitTest is MainTest{
 			sampledAtMs: 2000
 		));
 		Assert:areEqualString('Network · RX 2.0 MB/s · TX 1.0 MB/s', sn:networkTitle:current());
-		local [ChartSeries] is ser: sn:networkSeries:current();
+		local [ChartSeriesData] is ser: sn:networkSeries:current();
 		Assert:areEqualInt(2, ser:length());
-		Assert:areEqualString('RX', ser:get(index: 0, default: ChartSeries()):name);
-		Assert:areEqualString('TX', ser:get(index: 1, default: ChartSeries()):name);
+		Assert:areEqualString('RX', ser:get(index: 0, default: ChartSeriesData()):name());
+		Assert:isTrue(ser:get(index: 0, default: ChartSeriesData()):role() == ChartSeriesRole:NET_RX);
+		Assert:areEqualString('TX', ser:get(index: 1, default: ChartSeriesData()):name());
+		Assert:isTrue(ser:get(index: 1, default: ChartSeriesData()):role() == ChartSeriesRole:NET_TX);
 		Assert:isTrue(sn:networkMaxMb:current() >= 2.0);
 		local [NetInterfaceRow] is rows: sn:interfaces:current();
 		Assert:areEqualInt(1, rows:length());
-		Assert:areEqualString('Up · 1000 Mbps', rows:get(index: 0, default: NetInterfaceRow()):statusText);
-		Assert:areEqualString('RX 2.0 MB/s · TX 1.0 MB/s', rows:get(index: 0, default: NetInterfaceRow()):ratesText);
+		Assert:areEqualString('Up · 1000 Mbps', rows:get(index: 0, default: NetInterfaceRow()):statusText());
+		Assert:areEqualString('RX 2.0 MB/s · TX 1.0 MB/s', rows:get(index: 0, default: NetInterfaceRow()):ratesText());
 		Assert:isTrue(sn:footerSummary:current():startsWith(prefix: '1 interface'));
 	}
 
-	## Verifies mini-monitor window title, pin toggle, action dispatch, and auto-close on exit.
+	## Verifies mini-monitor window title, pin/opacity port calls, action dispatch, and close on exit.
 	Function is testMiniMonitorCoordinator(){
 		local FakeProcessProvider is prov: (cores: 2);
-		local Boolean is exitedFlag: false;
-		local Boolean is lastPin: false;
+		local FakeMiniWindowPort is winPort: ();
 		local MiniMonitorCoordinator is mini: (
+			windowKey: 'p:1',
 			pid: 1,
 			name: 'demo.exe',
 			provider: prov,
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			windowPort: winPort,
 			user: 'danie',
 			group: 'danie',
-			ppid: 4,
-			onPinChanged: local Function(Boolean is p){ lastPin: p; },
-			onExited: local Function(){ exitedFlag: true; }
+			ppid: 4
 		);
 		Assert:areEqualString('demo.exe (1)', mini:windowTitle());
-		Assert:areEqualString('1', mini:pidLabel:current());
-		Assert:areEqualString('4', mini:ppidLabel:current());
-		Assert:areEqualString('danie / danie', mini:userGroupLabel:current());
-		Assert:isFalse(mini:pinned:current());
 		mini:togglePin();
-		Assert:isTrue(mini:pinned:current());
-		Assert:isTrue(lastPin);
+		Assert:isTrue(winPort:lastPinned);
+		Assert:areEqualString('p:1', winPort:lastKey);
+		mini:onOpacityChange(pct: 65.0);
+		Assert:areEqualInt(65, winPort:lastOpacity);
 		mini:killProcess();
 		Assert:areEqualInt(1, prov:lastActionPid);
 		Assert:isTrue(prov:lastAction == ProcessAction:KILL);
 		mini:applySnapshot(snap: ProcessDetailSnapshot(pid: 1, alive: false, sampledAtMs: 2000));
-		Assert:isTrue(exitedFlag);
+		Assert:areEqualString('p:1', winPort:closedKey);
 	}
 
-	## Verifies descendant `(+N)` badges and iterative subtree helpers in [ProcessTreeBuilder].
+	## Verifies descendant badges, purity of `descendantCounts`, and iterative subtree helpers.
 	Function is testProcessTreeDescendantBadgesAndSubtree(){
 		local Array of ProcessInfo is procs: Array([
 			ProcessInfo(pid: 1, ppid: 0, name: 'root', user: 'alice', group: 'staff'),
@@ -659,29 +716,41 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 11, ppid: 1, name: 'childB', user: 'alice', group: 'staff'),
 			ProcessInfo(pid: 20, ppid: 10, name: 'grandchild', user: 'alice', group: 'staff')
 		]);
-		local Array of TreeNode is roots: ProcessTreeBuilder:build(procs: procs);
+		local Map[Int, Array of Int] is children: Map();
+		children:set(key: 1, value: Array([10, 11]));
+		children:set(key: 10, value: Array([20]));
+		local Map[Int, Int] is counts: ProcessTreeBuilder:descendantCounts(childrenByPpid: children, allPids: Array([1, 10, 11, 20]));
+		Assert:areEqualInt(3, counts:get(key: 1, default: 0));
+		Assert:areEqualInt(1, counts:get(key: 10, default: 0));
+		Assert:areEqualInt(0, counts:get(key: 11, default: 0));
+		local [ProcessTreeRow] is roots: ProcessTreeBuilder:build(procs: procs);
 		Assert:areEqualInt(1, roots:length());
-		local TreeNode is root: roots:get(index: 0, default: TreeNode());
-		Assert:areEqualString('3', root:badgeText);
-		Assert:isTrue(root:badgeClickable);
-		local TreeNode is childA: root:children:get(index: 0, default: TreeNode());
-		Assert:areEqualString('1', childA:badgeText);
-		Assert:isTrue(childA:badgeClickable);
-		local TreeNode is childB: root:children:get(index: 1, default: TreeNode());
-		Assert:areEqualString('', childB:badgeText);
-		Assert:isFalse(childB:badgeClickable);
+		local ProcessTreeRow is root: roots:get(index: 0, default: ProcessTreeRow());
+		Assert:areEqualString('3', root:badgeText());
+		Assert:isTrue(root:badgeClickable());
+		local ProcessTreeRow is childA: root:children():get(index: 0, default: ProcessTreeRow());
+		Assert:areEqualString('1', childA:badgeText());
+		Assert:isTrue(childA:badgeClickable());
+		local ProcessTreeRow is childB: root:children():get(index: 1, default: ProcessTreeRow());
+		Assert:areEqualString('', childB:badgeText());
+		Assert:isFalse(childB:badgeClickable());
 		Assert:areEqualInt(2, ProcessTreeBuilder:countDirectChildren(procs: procs, pid: 1));
 		Assert:areEqualInt(4, ProcessTreeBuilder:collectSubtreePids(procs: procs, rootPid: 1):length());
 		Assert:areEqualInt(2, ProcessTreeBuilder:collectSubtreePids(procs: procs, rootPid: 10):length());
-		local ProcessCoordinator is proc: (processProvider: FakeProcessProvider(procs: procs));
-		local [TableRow] is gRows: proc:processGridRows:current();
-		Assert:areEqualString('3', gRows:get(index: 0, default: TableRow()):badgeText);
-		Assert:isTrue(gRows:get(index: 0, default: TableRow()):badgeClickable);
-		Assert:areEqualString('1', gRows:get(index: 1, default: TableRow()):badgeText);
-		Assert:areEqualString('', gRows:get(index: 2, default: TableRow()):badgeText);
+		local ProcessCoordinator is proc: (
+			processProvider: FakeProcessProvider(procs: procs),
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			navigator: FakeNavigator()
+		);
+		local [ProcessGridRow] is gRows: proc:processGridRows:current();
+		Assert:areEqualString('3', gRows:get(index: 0, default: ProcessGridRow()):badgeText());
+		Assert:isTrue(gRows:get(index: 0, default: ProcessGridRow()):badgeClickable());
+		Assert:areEqualString('1', gRows:get(index: 1, default: ProcessGridRow()):badgeText());
+		Assert:areEqualString('', gRows:get(index: 2, default: ProcessGridRow()):badgeText());
 	}
 
-	## Verifies group mini-monitor summation, card formatting, selection targeting, and exit fallback.
+	## Verifies group mini-monitor cards, pre-bound `onSelect` callbacks, and exit fallback.
 	Function is testMiniMonitorGroupModeAndCardSelection(){
 		local Array of ProcessInfo is procs: Array([
 			ProcessInfo(pid: 1, ppid: 0, name: 'parent', user: 'alice', group: 'staff'),
@@ -690,29 +759,36 @@ Class of SpecUnitTest is MainTest{
 		]);
 		local FakeProcessProvider is prov: (procs: procs);
 		local MiniMonitorCoordinator is mini: (
-			pid: 1, name: 'parent', provider: prov, user: 'alice', group: 'staff', ppid: 0, includeChildren: true
+			windowKey: 'g:1',
+			pid: 1,
+			name: 'parent',
+			provider: prov,
+			clock: FakeClock(),
+			icons: FakeIcons(),
+			windowPort: FakeMiniWindowPort(),
+			user: 'alice',
+			group: 'staff',
+			ppid: 0,
+			includeChildren: true
 		);
 		Assert:areEqualString('parent (1, +2)', mini:windowTitle());
 		local [MiniProcessCardRow] is cards: mini:detailCards:current();
 		Assert:areEqualInt(3, cards:length());
-		Assert:areEqualInt(1, cards:get(index: 0, default: MiniProcessCardRow()):pid);
-		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):selected);
-		Assert:areEqualInt(5, cards:get(index: 1, default: MiniProcessCardRow()):pid);
-		Assert:areEqualInt(12, cards:get(index: 2, default: MiniProcessCardRow()):pid);
-		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line1:contains(needle: 'Handles: 42'));
-		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line2:contains(needle: 'Children: 2'));
-		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line3:contains(needle: 'Path:'));
-		# Total handles summed across 3 processes (42 * 3 = 126)
-		Assert:areEqualString('126', mini:handlesLabel:current());
-		# Selecting child card routes actions to PID 5
-		mini:selectCardPid(pid: 5);
-		Assert:isTrue(mini:detailCards:current():get(index: 1, default: MiniProcessCardRow()):selected);
+		Assert:areEqualInt(1, cards:get(index: 0, default: MiniProcessCardRow()):pid());
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):selected());
+		Assert:areEqualInt(5, cards:get(index: 1, default: MiniProcessCardRow()):pid());
+		Assert:areEqualInt(12, cards:get(index: 2, default: MiniProcessCardRow()):pid());
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line1():contains(needle: 'Handles: 42'));
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line2():contains(needle: 'Children: 2'));
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line3():contains(needle: 'Path:'));
+		local Function is selFn: cards:get(index: 1, default: MiniProcessCardRow()):onSelect();
+		selFn();
+		Assert:isTrue(mini:detailCards:current():get(index: 1, default: MiniProcessCardRow()):selected());
 		mini:terminateProcess();
 		Assert:areEqualInt(5, prov:lastActionPid);
-		# If PID 5 exits on next snapshot, selection falls back to root PID 1
 		local ProcessDetailSnapshot is nextRoot: (
 			pid: 1, alive: true, name: 'parent', user: 'alice', group: 'staff', isGroup: true,
-			children: Array([ProcessDetailSnapshot(pid: 12, alive: true, name: 'workerB', user: 'alice', group: 'staff', ppid: 1, handles: 10, sampledAtMs: 2000)]),
+			children: [ProcessDetailSnapshot(pid: 12, alive: true, name: 'workerB', user: 'alice', group: 'staff', ppid: 1, handles: 10, sampledAtMs: 2000)],
 			sampledAtMs: 2000
 		);
 		mini:applySnapshot(snap: nextRoot);
@@ -720,34 +796,144 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualInt(1, prov:lastActionPid);
 	}
 
-	## Verifies [ShellCoordinator] refresh callback invocation and invalid persisted setting fallbacks.
-	Function is testShellRefreshCallbackAndInvalidDefaults(){
+	## Verifies [ShellCoordinator] refresh listener notification and invalid persisted setting fallbacks.
+	Function is testShellRefreshListenerAndInvalidDefaults(){
 		local FakeSettingsStore is store: (selectedTab: 99, refreshMs: 12345);
-		local Int is callbackMs: 0;
-		local ShellCoordinator is shell: (
-			store: store,
-			onRefreshMsChanged: local Function(Int is ms){ callbackMs: ms; }
-		);
+		local FakeRefreshListener is listener: ();
+		local ShellCoordinator is shell: (store: store, icons: FakeIcons());
+		shell:addRefreshListener(listener: listener);
 		Assert:areEqualInt(2, shell:selectedTab:current());
 		Assert:areEqualInt(1000, shell:refreshRateMs());
 		shell:onRefreshRateChange(idx: 0);
-		Assert:areEqualInt(200, callbackMs);
+		Assert:areEqualInt(200, listener:lastMs);
 		shell:onRefreshRateChange(idx: 99);
-		Assert:areEqualInt(200, callbackMs);
+		Assert:areEqualInt(200, listener:lastMs);
+	}
+
+	## Verifies [MiniMonitorManager] open, sampling, snapshot apply, refresh fan-out, and unregister.
+	Function is testMiniMonitorManagerLifecycle(){
+		local Array of ProcessInfo is procs: Array([
+			ProcessInfo(pid: 10, ppid: 1, name: 'app', user: 'alice', group: 'staff')
+		]);
+		local FakeProcessProvider is prov: (procs: procs);
+		local FakeClock is clk: ();
+		local FakeMiniWindowPort is winPort: ();
+		local ActivityCoordinator is act: (
+			coreCpuProvider: FakeCoreCpuProvider(), memoryProvider: FakeMemoryProvider(),
+			gpuProvider: FakeGpuProvider(), cpuTempProvider: FakeCpuTempProvider(),
+			cpuFreqProvider: FakeCpuFreqProvider(), settingsStore: FakeSettingsStore(),
+			hardwareProvider: FakeHardwareProvider(), icons: FakeIcons()
+		);
+		local SystemNetworkCoordinator is sn: (
+			provider: FakeSystemNetworkProvider(), hardwareProvider: FakeHardwareProvider(), clock: clk
+		);
+		local MiniMonitorManager is mgr: (
+			procProvider: prov, clock: clk, icons: FakeIcons(), settingsStore: FakeSettingsStore(),
+			windowPort: winPort, actCoord: act, sysNetCoord: sn
+		);
+		mgr:openMiniMonitor(pid: 10, name: 'app', user: 'alice', group: 'staff', ppid: 1);
+		Assert:areEqualString('p:10', winPort:openedKey);
+		local [ProcessDetailSnapshot] is snaps: mgr:sampleOpen(workerProvider: prov, workerClock: clk);
+		Assert:areEqualInt(1, snaps:length());
+		mgr:applySnapshots(snaps: snaps);
+		mgr:onRefreshMsChanged(ms: 500);
+		mgr:unregister(key: 'p:10');
+		Assert:areEqualInt(0, mgr:sampleOpen(workerProvider: prov, workerClock: clk):length());
+	}
+
+	## Verifies [ShortcutRouter] global Ctrl shortcuts and tab-scoped fallback actions.
+	Function is testShortcutRouter(){
+		local ShellCoordinator is shell: (store: FakeSettingsStore(), icons: FakeIcons());
+		local FakeProcessProvider is prov: (procs: Array([
+			ProcessInfo(pid: 42, ppid: 1, name: 'worker', user: 'alice', group: 'alice')
+		]));
+		local ProcessCoordinator is proc: (
+			processProvider: prov, clock: FakeClock(), icons: FakeIcons(), navigator: FakeNavigator()
+		);
+		local ActivityCoordinator is act: (
+			coreCpuProvider: FakeCoreCpuProvider(), memoryProvider: FakeMemoryProvider(),
+			gpuProvider: FakeGpuProvider(), cpuTempProvider: FakeCpuTempProvider(),
+			cpuFreqProvider: FakeCpuFreqProvider(), settingsStore: FakeSettingsStore(),
+			hardwareProvider: FakeHardwareProvider(), icons: FakeIcons()
+		);
+		local ShortcutRouter is router: (shell: shell, proc: proc, activity: act);
+		Assert:isTrue(router:handleGlobal(key: 51, mods: 2));
+		Assert:areEqualInt(2, shell:selectedTab:current());
+		Assert:isTrue(router:handleGlobal(key: 98, mods: 2));
+		Assert:isTrue(act:showCoreBars:current());
+		Assert:isTrue(router:handleGlobal(key: 119, mods: 2));
+		Assert:isTrue(act:cpuPopoverOpen:current());
+		Assert:isTrue(router:handleFallback(key: 27));
+		Assert:isFalse(act:cpuPopoverOpen:current());
+	}
+
+	## Verifies typed [AppSettingsDoc] serialization and deserialization defaults via [JsonMapper].
+	Function is testAppSettingsDocJsonRoundTrip(){
+		local AppSettingsDoc is src: ();
+		src:theme: 'dark';
+		src:refreshRateMs: 500;
+		src:chartWindowSec: 60;
+		src:showCoreBars: true;
+		src:showCpuTemp: true;
+		src:tempUnitF: true;
+		src:showSwap: true;
+		src:selectedTab: 4;
+		local String is json: JsonMapper():serialize(source: src);
+		local AppSettingsDoc is dst: ();
+		JsonMapper():deserializeInto(text: json, target: dst, options: JsonMapOptions(strict: false));
+		Assert:areEqualString('dark', dst:theme);
+		Assert:areEqualInt(500, dst:refreshRateMs);
+		Assert:areEqualInt(60, dst:chartWindowSec);
+		Assert:isTrue(dst:showCoreBars);
+		Assert:isTrue(dst:showCpuTemp);
+		Assert:isTrue(dst:tempUnitF);
+		Assert:isTrue(dst:showSwap);
+		Assert:areEqualInt(4, dst:selectedTab);
+	}
+
+	## Verifies [ProcessUiAdapter] and [ChartUiAdapter] map pure coordinator emitters cleanly.
+	Function is testViewAdaptersMappingAndDispose(){
+		local Array of ProcessInfo is procs: Array([
+			ProcessInfo(pid: 1, ppid: 0, name: 'init', user: 'root', group: 'root')
+		]);
+		local ProcessCoordinator is proc: (
+			processProvider: FakeProcessProvider(procs: procs),
+			clock: FakeClock(), icons: FakeIcons(), navigator: FakeNavigator()
+		);
+		local ProcessUiAdapter is procUi: (proc: proc);
+		Assert:areEqualInt(1, procUi:treeRoots:current():length());
+		Assert:areEqualString('init', procUi:treeRoots:current():get(index: 0, default: TreeNode()):label);
+		Assert:areEqualInt(1, procUi:gridRows:current():length());
+		Assert:isTrue(procUi:confirmKind:current() == ToastKind:WARNING);
+		procUi:onTreeSelect(node: TreeNode(id: '1', label: 'init'));
+		Assert:areEqualInt(1, proc:selectedPid:current());
+		procUi:dispose();
+
+		local ActivityCoordinator is act: (
+			coreCpuProvider: FakeCoreCpuProvider(), memoryProvider: FakeMemoryProvider(),
+			gpuProvider: FakeGpuProvider(), cpuTempProvider: FakeCpuTempProvider(),
+			cpuFreqProvider: FakeCpuFreqProvider(), settingsStore: FakeSettingsStore(),
+			hardwareProvider: FakeHardwareProvider(), icons: FakeIcons()
+		);
+		local ChartUiAdapter is charts: ();
+		local ListEmitter of ChartSeries is mapped: charts:map(source: act:memorySeries, fillAlpha: 77);
+		act:applyMemorySnapshot(snap: MemoryStats(totalKb: 10000, freeKb: 4000, availableKb: 6000, buffersKb: 1000, cachedKb: 2000));
+		Assert:areEqualInt(3, mapped:current():length());
+		charts:dispose();
 	}
 }
 
-## In-memory fake implementing both [IShellSettingsStore] and [IActivitySettingsStore] for headless tests.
+## In-memory fake implementing both [IShellSettingsStore] and [IActivitySettingsStore].
 Class of IShellSettingsStore, IActivitySettingsStore is FakeSettingsStore{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', ThemePreset],
-		['specLangSpectate', 'coordinator', 'interfaces', [IActivitySettingsStore, IShellSettingsStore]]
+		['specLangSpectate', 'coordinator', 'interfaces', [IActivitySettingsStore, IShellSettingsStore]],
+		['specLangSpectate', 'model', AppTheme]
 	];
 
-	ThemePreset is preset: ThemePreset:LIGHT;
-	ThemePreset is savedPreset: ThemePreset:LIGHT;
+	AppTheme is theme: AppTheme:LIGHT;
+	AppTheme is savedTheme: AppTheme:LIGHT;
 	Int is refreshMs: 1000;
 	Int is savedRefreshMs: 1000;
 	Int is windowSec: 30;
@@ -763,74 +949,108 @@ Class of IShellSettingsStore, IActivitySettingsStore is FakeSettingsStore{
 	Boolean is showSwap: false;
 	Boolean is savedShowSwap: false;
 
-	replace Function of ThemePreset is loadThemePreset(){ preset }
-
-	replace Function is saveThemePreset(ThemePreset is preset){
-		savedPreset: preset;
-	}
-
+	replace Function of AppTheme is loadTheme(){ theme }
+	replace Function is saveTheme(AppTheme is theme){ savedTheme: theme; }
 	replace Function of Int is loadRefreshRateMs(){ refreshMs }
-
 	replace Function is saveRefreshRateMs(Int is ms){ savedRefreshMs: ms; }
-
 	replace Function of Int is loadChartWindowSec(){ windowSec }
-
 	replace Function is saveChartWindowSec(Int is seconds){ savedWindowSec: seconds; }
-
 	replace Function of Boolean is loadShowCoreBars(){ showCoreBars }
-
 	replace Function is saveShowCoreBars(Boolean is shown){ savedShowCoreBars: shown; }
-
 	replace Function of Int is loadSelectedTab(){ selectedTab }
-
 	replace Function is saveSelectedTab(Int is index){ savedSelectedTab: index; }
-
 	replace Function of Boolean is loadShowCpuTemp(){ showCpuTemp }
-
 	replace Function is saveShowCpuTemp(Boolean is shown){ savedShowCpuTemp: shown; }
-
 	replace Function of Boolean is loadTempUnitF(){ tempUnitF }
-
 	replace Function is saveTempUnitF(Boolean is useF){ savedTempUnitF: useF; }
-
 	replace Function of Boolean is loadShowSwap(){ showSwap }
-
 	replace Function is saveShowSwap(Boolean is shown){ savedShowSwap: shown; }
+}
+
+Class of IClock is FakeClock{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+	merge [[String]] is using: [['specLangSpectate', 'coordinator', 'interfaces', IClock]];
+	Int is nowMs: 1000;
+	replace Function of Int is monotonicMs(){ nowMs }
+}
+
+Class of IIconProvider is FakeIcons{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+	merge [[String]] is using: [
+		['base', 'sys', ProcessAction],
+		['specLangSpectate', 'coordinator', 'interfaces', IIconProvider]
+	];
+	replace Function of String is icon(String is _path){ '' }
+	replace Function of String is forProcessAction(ProcessAction is _action){ '' }
+}
+
+Class of IHardwareInfoProvider is FakeHardwareProvider{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+	merge [[String]] is using: [
+		['base', 'sys', HardwareInfo],
+		['specLangSpectate', 'coordinator', 'interfaces', IHardwareInfoProvider]
+	];
+	HardwareInfo is info: ();
+	replace Function of HardwareInfo is hardwareInfo(){ info }
+}
+
+Class of IProcessNavigator is FakeNavigator{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+	merge [[String]] is using: [['specLangSpectate', 'coordinator', 'interfaces', IProcessNavigator]];
+	Int is lastPid: 0;
+	Boolean is lastGroup: false;
+	replace Function is openMiniMonitor(Int is pid, String is _name, String is _user, String is _group, Int is _ppid){
+		lastPid: pid;
+		lastGroup: false;
+	}
+	replace Function is openGroupMiniMonitor(Int is pid, String is _name, String is _user, String is _group, Int is _ppid){
+		lastPid: pid;
+		lastGroup: true;
+	}
+}
+
+Class of IMiniMonitorWindowPort is FakeMiniWindowPort{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+	merge [[String]] is using: [['specLangSpectate', 'coordinator', 'interfaces', [IMiniMonitorCoordinator, IMiniMonitorWindowPort]]];
+	String is openedKey: '';
+	String is lastKey: '';
+	Boolean is lastPinned: false;
+	Int is lastOpacity: 100;
+	String is closedKey: '';
+	replace Function is openWindow(IMiniMonitorCoordinator is _mini, String is key){ openedKey: key; }
+	replace Function is setPinned(String is key, Boolean is pinned){ lastKey: key; lastPinned: pinned; }
+	replace Function is setOpacity(String is key, Int is percent){ lastKey: key; lastOpacity: percent; }
+	replace Function is close(String is key){ closedKey: key; }
+}
+
+Class of IRefreshListener is FakeRefreshListener{
+	replace [String] is namespace: ['specLangSpectate', 'tests'];
+	merge [[String]] is using: [['specLangSpectate', 'coordinator', 'interfaces', IRefreshListener]];
+	Int is lastMs: 0;
+	replace Function is onRefreshMsChanged(Int is ms){ lastMs: ms; }
 }
 
 Class of ICpuTempProvider is FakeCpuTempProvider{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
-
-	merge [[String]] is using: [
-		['specLangSpectate', 'coordinator', 'interfaces', ICpuTempProvider]
-	];
-
+	merge [[String]] is using: [['specLangSpectate', 'coordinator', 'interfaces', ICpuTempProvider]];
 	Float is tempC: 50.0;
-
 	replace Function of Float is sampleC(){ tempC }
 }
 
 Class of ICpuFreqProvider is FakeCpuFreqProvider{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
-
-	merge [[String]] is using: [
-		['specLangSpectate', 'coordinator', 'interfaces', ICpuFreqProvider]
-	];
-
+	merge [[String]] is using: [['specLangSpectate', 'coordinator', 'interfaces', ICpuFreqProvider]];
 	Int is mhz: 3200;
-
 	replace Function of Int is sampleMhz(){ mhz }
 }
 
 Class of IProcessProvider is FakeProcessProvider{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
-
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'sys', [ProcessAction, ProcessInfo]],
 		['specLangSpectate', 'coordinator', 'interfaces', IProcessProvider]
 	];
-
 	Array of ProcessInfo is procs: Array();
 	Int is supportedMask: 63;
 	Int is lastActionPid: 0;
@@ -840,123 +1060,74 @@ Class of IProcessProvider is FakeProcessProvider{
 	String is userName: '';
 
 	replace Function of Array of ProcessInfo is listProcesses(){ procs }
-
-	replace Function of Int is pidMemoryKb(Int is pid){
-		if { pid == 1 } then { return 2560; }
-		return 0;
-	}
-
-	replace Function of Int is pidCpuTimeUs(Int is pid){
-		if { pid == 1 } then { return 1200000; }
-		return 0;
-	}
-
-	replace Function of Boolean is supportsAction(ProcessAction is action){
-		return (supportedMask & action:value()) != 0;
-	}
-
-	replace Function of Boolean is sendAction(Int is pid, ProcessAction is action){
-		lastActionPid: pid;
-		lastAction: action;
-		return true;
-	}
-
+	replace Function of Int is pidMemoryKb(Int is pid){ if { pid == 1 } then { return 2560; } return 0; }
+	replace Function of Int is pidCpuTimeUs(Int is pid){ if { pid == 1 } then { return 1200000; } return 0; }
+	replace Function of Boolean is supportsAction(ProcessAction is action){ return (supportedMask & action:value()) != 0; }
+	replace Function of Boolean is sendAction(Int is pid, ProcessAction is action){ lastActionPid: pid; lastAction: action; return true; }
 	replace Function of Int is selfPid(){ myPid }
-
 	replace Function of Int is threadCount(){ cores }
-
 	replace Function of String is currentUser(){ userName }
-
-	replace Function of Boolean is canInspectPid(Int is pid){
-		return pid > 0;
-	}
-
-	replace Function of Array of Int is pidIoBytes(Int is _pid){
-		return Array([1048576, 524288]);
-	}
-
-	replace Function of Int is pidGpuPct(Int is _pid){
-		return -1;
-	}
-
-	replace Function of Array of String is pidDetails(Int is _pid){
-		return Array(['C:\\app.exe', '1700000000000', '32', '42']);
-	}
+	replace Function of Boolean is canInspectPid(Int is pid){ return pid > 0; }
+	replace Function of Array of Int is pidIoBytes(Int is _pid){ return Array([1048576, 524288]); }
+	replace Function of Int is pidGpuPct(Int is _pid){ return -1; }
+	replace Function of Array of String is pidDetails(Int is _pid){ return Array(['C:\\app.exe', '1700000000000', '32', '42']); }
 }
 
 Class of IDiskProvider is FakeDiskProvider{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
-
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'sys', [DiskIoStats, DiskPartition]],
 		['specLangSpectate', 'coordinator', 'interfaces', IDiskProvider]
 	];
-
 	Array of DiskPartition is partitions: Array();
 	Array of DiskIoStats is ioStats: Array();
 	Boolean is hasIo: true;
-
 	replace Function of Boolean is supportsIo(){ hasIo }
-
 	replace Function of Array of DiskPartition is listPartitions(){ partitions }
-
 	replace Function of Array of DiskIoStats is listDiskIo(){ ioStats }
 }
 
 Class of ICoreCpuProvider is FakeCoreCpuProvider{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
-
 	merge [[String]] is using: [
 		['specLangSpectate', 'coordinator', 'interfaces', ICoreCpuProvider],
 		['specLangSpectate', 'model', CoreCpuSnapshot]
 	];
-
 	CoreCpuSnapshot is snap: ();
-
 	replace Function of CoreCpuSnapshot is sample(){ snap }
 }
 
 Class of IMemoryProvider is FakeMemoryProvider{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
-
 	merge [[String]] is using: [
 		['base', 'sys', MemoryStats],
 		['specLangSpectate', 'coordinator', 'interfaces', IMemoryProvider]
 	];
-
 	MemoryStats is snap: ();
-
 	replace Function of MemoryStats is sample(){ snap }
 }
 
 Class of IGpuProvider is FakeGpuProvider{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
-
 	merge [[String]] is using: [
 		['base', 'sys', GpuStats],
 		['specLangSpectate', 'coordinator', 'interfaces', IGpuProvider]
 	];
-
 	GpuStats is snap: ();
-
 	replace Function of GpuStats is sample(){ snap }
 }
 
 ## In-memory fake [ISystemNetworkProvider] for headless [SystemNetworkCoordinator] tests.
 Class of ISystemNetworkProvider is FakeSystemNetworkProvider{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
-
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'sys', [HostStatus, NetInterfaceStats]],
 		['specLangSpectate', 'coordinator', 'interfaces', ISystemNetworkProvider]
 	];
-
 	HostStatus is status: ();
 	Array of NetInterfaceStats is ifaces: Array();
-
 	replace Function of HostStatus is hostStatus(){ status }
-
 	replace Function of Array of NetInterfaceStats is network(){ ifaces }
 }

@@ -1,9 +1,25 @@
 #! Package specLangSpectate:util
-#! Shared display labels, metric names, and section titles across Spectate views and coordinators.
+#! Shared display labels, tooltips, units, metric names, and section titles across Spectate.
 
-## Centralizes UI metric labels, chart titles, column headers, and action captions.
+## Centralizes UI metric labels, chart titles, column headers, tooltips, and action captions.
 Class is MonitorLabels{
 	replace [String] is namespace: ['specLangSpectate', 'util'];
+
+	# App metadata
+	## Application window title.
+	held String is APP_TITLE: 'Spectate System Monitor';
+
+	# Units & placeholders
+	## Percent suffix.
+	held String is UNIT_PCT: '%';
+	## Gigabytes axis/tooltip suffix.
+	held String is UNIT_GB: ' GB';
+	## Megabytes per second suffix.
+	held String is UNIT_MB_S: ' MB/s';
+	## Short seconds suffix.
+	held String is UNIT_SEC_SHORT: 's';
+	## Default chart window placeholder text.
+	held String is WINDOW_PLACEHOLDER: '30';
 
 	# Metric & chart titles
 	## Short CPU metric label.
@@ -59,13 +75,11 @@ Class is MonitorLabels{
 	## High-threshold annotation label on the per-core bar chart.
 	held String is HIGH: 'High';
 
-	# Mini-monitor tabs & sections
+	# Mini-monitor tabs
 	## Mini-monitor Status tab title.
 	held String is TAB_STATUS: 'Status';
 	## Mini-monitor Manage tab title.
 	held String is TAB_MANAGE: 'Manage';
-	## Mini-monitor details group box title.
-	held String is DETAILS: 'Details';
 
 	# Section titles
 	## System & Network host details group box title.
@@ -90,8 +104,6 @@ Class is MonitorLabels{
 	held String is GROUP: 'Group';
 	## Key label for PID row.
 	held String is KEY_PID: 'PID:';
-	## Key label for Parent PID row.
-	held String is KEY_PPID: 'Parent PID:';
 	## Short key label for Parent PID on compact cards.
 	held String is KEY_PARENT: 'Parent:';
 	## Short key label for User on compact cards.
@@ -100,8 +112,6 @@ Class is MonitorLabels{
 	held String is KEY_GROUP: 'Group:';
 	## Short key label for direct child count on compact cards.
 	held String is KEY_CHILDREN: 'Children:';
-	## Key label for User / Group row.
-	held String is KEY_USER_GROUP: 'User / Group:';
 	## Key label for Handles row.
 	held String is KEY_HANDLES: 'Handles:';
 	## Key label for Priority row.
@@ -124,6 +134,36 @@ Class is MonitorLabels{
 	held String is KEY_UPTIME: 'Uptime:';
 	## Key label for Load row.
 	held String is KEY_LOAD: 'Load:';
+
+	# Tooltips
+	## Tooltip for toggling per-core bar chart.
+	held String is TIP_CORE_BARS: 'Toggle per-core bar chart';
+	## Tooltip for toggling CPU temperature gauge.
+	held String is TIP_CPU_TEMP: 'Toggle CPU temperature gauge';
+	## Tooltip for toggling Swap usage gauge.
+	held String is TIP_SWAP: 'Toggle Swap usage gauge';
+	## Tooltip for chart history input.
+	held String is TIP_WINDOW_INPUT: 'Seconds to track (5–3600)';
+	## Tooltip for temperature unit toggle.
+	held String is TIP_TEMP_UNIT: 'Click to toggle °C / °F';
+	## Tooltip for chart history button.
+	held String is TIP_WINDOW_BTN: 'Set chart history window (seconds)';
+	## Tooltip for mini-monitor opacity button.
+	held String is TIP_OPACITY: 'Adjust window opacity';
+	## Tooltip for mini-monitor pin button.
+	held String is TIP_PIN: 'Pin borderless on top & lock';
+	## Tooltip for mini-monitor opacity slider.
+	held String is TIP_OPACITY_SLIDER: 'Window opacity (%)';
+	## Tooltip for process filter dropdown.
+	held String is TIP_PROC_FILTER: 'Filter displayed processes';
+	## Tooltip for process search input.
+	held String is TIP_PROC_SEARCH: 'Filter processes by name, PID, or user (fuzzy)';
+	## Tooltip for theme toggle button.
+	held String is TIP_THEME: 'Toggle Light / Dark theme';
+	## Tooltip for About button.
+	held String is TIP_ABOUT: 'About Spectate System Monitor';
+	## Tooltip for refresh rate dropdown.
+	held String is TIP_REFRESH_RATE: 'Monitor refresh rate';
 
 	# Controls, actions & status labels
 	## Pause action button label.

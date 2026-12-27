@@ -6,9 +6,9 @@ Class is StatusBarView{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'stitch', [Bar, Clickable, ImageSvg, Label, SelectDropdown]],
+		['base', 'stitch', [Bar, ImageSvg, SelectDropdown]],
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Align, Node, Row, ZStack]],
+		['base', 'suit', 'layout', Node],
 		['specLangSpectate', 'coordinator', 'interfaces', IShellCoordinator],
 		['specLangSpectate', 'util', MonitorLabels],
 		['specLangSpectate', 'view', IconButton]
@@ -19,29 +19,16 @@ Class is StatusBarView{
 	## @param shell: Shell coordination contract supplying refresh-rate, theme, and About emitters.
 	## @return: Declarative application status [Bar] node.
 	held Function of Node is build(IShellCoordinator is shell){
-		local Node is themeIcon: ZStack(
-			children: Array([
-				ImageSvg(svg: shell:sunIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isLightTheme) as Node,
-				ImageSvg(svg: shell:moonIcon(), widthPt: 11.0, heightPt: 11.0, useTint: true, visible: shell:isDarkTheme) as Node
-			])
-		);
-		local Node is themeBtn: Clickable(
-			compact: true,
-			tooltip: 'Toggle Light / Dark theme',
-			onClick: shell:toggleTheme,
-			child: Row(
-				gapPt: 4.0,
-				crossAlign: Align:CENTER,
-				children: Array([
-					themeIcon,
-					Label(text: shell:themeLabel) as Node
-				])
-			) as Node
+		local Node is themeBtn: IconButton:make(
+			svg: shell:themeIcon,
+			label: shell:themeLabel,
+			tooltip: MonitorLabels:TIP_THEME,
+			onClick: shell:toggleTheme
 		);
 		local Node is aboutBtn: IconButton:make(
 			svg: shell:aboutIcon(),
 			label: MonitorLabels:ABOUT,
-			tooltip: 'About Spectate System Monitor',
+			tooltip: MonitorLabels:TIP_ABOUT,
 			onClick: shell:openAbout
 		);
 		return Bar(
@@ -52,7 +39,7 @@ Class is StatusBarView{
 					optionsEmitter: shell:refreshRateOptions,
 					selectedIndex: shell:refreshRateIndex,
 					compact: true,
-					tooltip: 'Monitor refresh rate',
+					tooltip: MonitorLabels:TIP_REFRESH_RATE,
 					onSelect: shell:onRefreshRateChange
 				) as Node
 			]),

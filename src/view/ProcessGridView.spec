@@ -1,7 +1,7 @@
 #! Package specLangSpectate:view
 #! Pure declarative Process Grid tab view.
 
-## Builds the Process Grid page bound to [IProcessCoordinator].
+## Builds the Process Grid page bound to [IProcessCoordinator] and [ProcessUiAdapter].
 Class is ProcessGridView{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
@@ -9,22 +9,24 @@ Class is ProcessGridView{
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, Node, ZStack]],
 		['base', 'wardrobe', TableView],
+		['specLangSpectate', 'adapter', ProcessUiAdapter],
 		['specLangSpectate', 'coordinator', 'interfaces', IProcessCoordinator],
 		['specLangSpectate', 'util', MonitorLabels],
 		['specLangSpectate', 'view', [ProcessConfirmOverlay, ProcessFooterView]]
 	];
 
-	## Returns the Process Grid tab page bound declaratively to [proc].
+	## Returns the Process Grid tab page bound declaratively to [proc] and [procUi].
 	##
-	## @param proc: Process coordination contract supplying grid rows, selection, and footer actions.
+	## @param proc: Process coordination contract supplying selection and footer actions.
+	## @param procUi: View adapter supplying mapped `TableRow` emitter.
 	## @return: Declarative Process Grid [Node] tree.
-	held Function of Node is build(IProcessCoordinator is proc){
+	held Function of Node is build(IProcessCoordinator is proc, ProcessUiAdapter is procUi){
 		local Node is table: TableView(
 			columns: Array([
 				MonitorLabels:PID, MonitorLabels:NAME, MonitorLabels:USER, MonitorLabels:GROUP,
 				MonitorLabels:PPID, MonitorLabels:CPU, MonitorLabels:MEMORY
 			]),
-			tableRowsEmitter: proc:processGridRows,
+			tableRowsEmitter: procUi:gridRows,
 			expand: true,
 			flexCol: 1,
 			linkCol: 1,
@@ -37,7 +39,7 @@ Class is ProcessGridView{
 		local Node is stacked: ZStack(
 			children: Array([
 				table,
-				ProcessConfirmOverlay:build(proc: proc)
+				ProcessConfirmOverlay:build(proc: proc, procUi: procUi)
 			])
 		);
 		return Column(

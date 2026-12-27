@@ -6,36 +6,24 @@ Interface is IShellSettingsStore{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', ThemePreset]
+		['specLangSpectate', 'model', AppTheme]
 	];
 
-	## Loads the persisted [ThemePreset], falling back to `ThemePreset:LIGHT`.
-	##
-	## @return: Persisted [ThemePreset], or `ThemePreset:LIGHT` if unset.
-	Function of ThemePreset is loadThemePreset();
+	## Loads the persisted [AppTheme], falling back to `AppTheme:LIGHT`.
+	Function of AppTheme is loadTheme();
 
-	## Persists [preset] so it is restored on next launch.
-	##
-	## @param preset: Theme preset to persist.
-	Function is saveThemePreset(ThemePreset is preset);
+	## Persists [theme] so it is restored on next launch.
+	Function is saveTheme(AppTheme is theme);
 
 	## Loads the persisted refresh interval in milliseconds, falling back to `1000`.
-	##
-	## @return: Refresh interval in milliseconds.
 	Function of Int is loadRefreshRateMs();
 
 	## Persists the refresh interval [ms] in milliseconds.
-	##
-	## @param ms: Refresh interval in milliseconds.
 	Function is saveRefreshRateMs(Int is ms);
 
 	## Loads the persisted selected tab index, falling back to `2` (Activity Monitor).
-	##
-	## @return: Zero-based tab index.
 	Function of Int is loadSelectedTab();
 
 	## Persists the selected tab [index].
-	##
-	## @param index: Zero-based tab index.
 	Function is saveSelectedTab(Int is index);
 }

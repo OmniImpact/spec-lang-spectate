@@ -1,14 +1,11 @@
 #! Package specLangSpectate:util
-#! Shared formatting and parsing helpers for process and disk metrics.
+#! Shared formatting and parsing helpers for process, disk, activity, and network metrics.
 
-## Stateless helpers for byte/rate/percentage formatting and positive integer parsing.
+## Stateless helpers for byte/rate/temperature/frequency formatting and strict integer parsing.
 Class is FormatUtil{
 	replace [String] is namespace: ['specLangSpectate', 'util'];
 
 	## Formats tenths of a unit (`250` -> `'25.0'`), clamping negatives to `'0.0'`.
-	##
-	## @param tenths: Value scaled by 10 (e.g. `250` for `25.0`).
-	## @return: Decimal string with one fractional digit.
 	held Function of String is formatTenths(Int is tenths){
 		local Int is t: if { tenths < 0 } then { 0 } else { tenths };
 		local Int is whole: t / 10;
@@ -17,9 +14,6 @@ Class is FormatUtil{
 	}
 
 	## Formats [bytes] in GiB with one decimal place (`'12.5 GB'`).
-	##
-	## @param bytes: Byte count (negative values are clamped to `0`).
-	## @return: Human-readable GiB string labeled `'GB'`.
 	held Function of String is formatGbFromBytes(Int is bytes){
 		local Int is b: if { bytes < 0 } then { 0 } else { bytes };
 		local Int is gb: b / 1073741824;
@@ -28,18 +22,12 @@ Class is FormatUtil{
 	}
 
 	## Formats [kb] (KiB) in GiB with one decimal place (`'1.5 GB'`).
-	##
-	## @param kb: Size in KiB (negative values are clamped to `0`).
-	## @return: Human-readable GiB string labeled `'GB'`.
 	held Function of String is formatGbFromKb(Int is kb){
 		local Int is safeKb: if { kb < 0 } then { 0 } else { kb };
 		return FormatUtil:formatGbFromBytes(bytes: safeKb * 1024);
 	}
 
 	## Formats [kb] (KiB) in GiB, omitting `.0` on whole numbers (`'8 GB'`, `'1.3 GB'`).
-	##
-	## @param kb: Size in KiB (negative values are clamped to `0`).
-	## @return: Compact GiB string labeled `'GB'`.
 	held Function of String is formatGbCompactFromKb(Int is kb){
 		local Int is b: if { kb < 0 } then { 0 } else { kb * 1024 };
 		local Int is gb: b / 1073741824;
@@ -48,10 +36,39 @@ Class is FormatUtil{
 		return "{{gb}}.{{tenths}} GB";
 	}
 
+	## Formats [mb] (MiB) in GiB with one decimal place (`'1.5 GB'`).
+	held Function of String is formatGbFromMb(Int is mb){
+		local Int is safeMb: if { mb < 0 } then { 0 } else { mb };
+		local Int is gb: safeMb / 1024;
+		local Int is tenths: ((safeMb % 1024) * 10) / 1024;
+		return "{{gb}}.{{tenths}} GB";
+	}
+
+	## Formats [tempC] in Celsius or Fahrenheit with one decimal place (`'65.2°C'` / `'149.4°F'`).
+	held Function of String is formatTemp(Float is tempC, Boolean is useFahrenheit){
+		if { tempC < 0.0 } then { return '--'; }
+		local Float is disp: if { useFahrenheit } then { tempC * 1.8 + 32.0 } else { tempC };
+		local Int is tenths: (disp * 10.0 + 0.5) as Int;
+		local String is unit: if { useFahrenheit } then { '°F' } else { '°C' };
+		return "{{FormatUtil:formatTenths(tenths: tenths)}}{{unit}}";
+	}
+
+	## Formats CPU frequency [mhz] as `'3.45 GHz'`, or [fallback] when unavailable.
+	held Function of String is formatFreqGhz(Int is mhz, String is fallback){
+		if { mhz <= 0 } then { return fallback; }
+		local Int is ghz: mhz / 1000;
+		local Int is hundredths: (mhz % 1000) / 10;
+		local String is pad: if { hundredths < 10 } then { "0{{hundredths}}" } else { "{{hundredths}}" };
+		return "{{ghz}}.{{pad}} GHz";
+	}
+
+	## Returns [singular] when [count] is `1`, otherwise [plural].
+	held Function of String is pluralize(Int is count, String is singular, String is plural){
+		if { count == 1 } then { return singular; }
+		return plural;
+	}
+
 	## Formats a duration in whole seconds as a compact uptime string (e.g. `'2d 4h 15m'`).
-	##
-	## @param seconds: Elapsed uptime in seconds (negative values are clamped to `0`).
-	## @return: Human-readable uptime string.
 	held Function of String is formatUptime(Int is seconds){
 		local Int is s: if { seconds < 0 } then { 0 } else { seconds };
 		local Int is days: s / 86400;
@@ -65,9 +82,6 @@ Class is FormatUtil{
 	}
 
 	## Formats [kb] (KiB) as `'X.Y GB'` when `>= 1048576`, `'X.Y MB'` when `>= 1024`, otherwise `'X KB'`.
-	##
-	## @param kb: Size in KiB.
-	## @return: Formatted memory string (`'0 KB'` when `<= 0`).
 	held Function of String is formatMemoryKb(Int is kb){
 		if { kb <= 0 } then { return '0 KB'; }
 		if { kb >= 1048576 } then {
@@ -82,79 +96,54 @@ Class is FormatUtil{
 	}
 
 	## Formats tenths of MB/s (`105` -> `'10.5 MB/s'`).
-	##
-	## @param tenths: Throughput in tenths of MB/s.
-	## @return: Formatted throughput string.
 	held Function of String is formatRateMb(Int is tenths){
 		return "{{FormatUtil:formatTenths(tenths: tenths)}} MB/s";
 	}
 
-	## Parses a signed decimal integer string (trimming surrounding whitespace).
-	##
-	## @param s: Raw numeric token (e.g. POSIX/macOS nice value `'-5'`).
-	## @return: Parsed signed integer, or `0` if empty or non-numeric.
-	held Function of Int is parseInt(String is s){
+	## Parses a strict signed decimal integer string (returning [default] on invalid input).
+	held Function of Int is parseInt(String is s, Int is default: 0){
 		local String is trimmed: s:trim();
 		local Int is n: trimmed:length();
-		if { n == 0 } then { return 0; }
+		if { n == 0 } then { return default; }
 		local Boolean is neg: trimmed:startsWith(prefix: '-');
 		local Int is start: if({ neg }, { 1 }, { 0 });
+		if { start >= n } then { return default; }
 		local Int is val: 0;
 		local Int is i: start;
 		while { i < n } {
 			local Int is b: trimmed:byteAt(index: i, default: 0);
-			if { b >= 48 && b <= 57 } then {
-				val: val * 10 + (b - 48);
-			}
+			if { b < 48 || b > 57 } then { return default; }
+			val: val * 10 + (b - 48);
 			i++;
 		}
 		return if({ neg }, { -val }, { val });
 	}
 
-	## Parses an unsigned decimal integer string, ignoring non-digit characters.
-	##
-	## @param s: Raw text token (e.g. from `/proc/stat`).
-	## @return: Parsed non-negative integer, or `0` if no digits are present.
-	held Function of Int is parseUInt(String is s){
+	## Parses a strict unsigned decimal integer string (returning [default] on invalid input).
+	held Function of Int is parseUInt(String is s, Int is default: 0){
+		local String is trimmed: s:trim();
+		local Int is n: trimmed:length();
+		if { n == 0 } then { return default; }
 		local Int is val: 0;
-		local Int is n: s:length();
 		local Int is i: 0;
 		while { i < n } {
-			local Int is b: s:byteAt(index: i, default: 0);
-			if { b >= 48 && b <= 57 } then {
-				val: val * 10 + (b - 48);
-			}
+			local Int is b: trimmed:byteAt(index: i, default: 0);
+			if { b < 48 || b > 57 } then { return default; }
+			val: val * 10 + (b - 48);
 			i++;
 		}
 		return val;
 	}
 
-	## Parses a positive decimal integer string (trimming surrounding whitespace).
-	##
-	## @param raw: Raw user or row-key string.
-	## @return: Parsed positive integer (`> 0`).
-	## @fallback: Returns `-1` when empty, non-numeric, or `<= 0`.
-	held Function of Int is parsePositiveInt(String is raw){
-		local String is trimmed: raw:trim();
-		local Int is val: 0;
-		local Int is n: trimmed:length();
-		if { n == 0 } then { return -1; }
-		local Int is i: 0;
-		while { i < n } {
-			local Int is b: trimmed:byteAt(index: i, default: 0);
-			if { b < 48 || b > 57 } then { return -1; }
-			val: val * 10 + (b - 48);
-			i++;
-		}
-		return if { val > 0 } then { val } else { -1 };
+	## Parses a strict positive decimal integer string (returning [default] when invalid or `<= 0`).
+	held Function of Int is parsePositiveInt(String is raw, Int is default: -1){
+		local Int is val: FormatUtil:parseUInt(s: raw, default: -1);
+		if { val > 0 } then { return val; }
+		return default;
 	}
 
-	## Parses a positive decimal PID string.
-	##
-	## @param raw: Raw PID string.
-	## @return: Parsed positive PID (`> 0`).
-	## @fallback: Returns `-1` on invalid or non-positive input.
-	held Function of Int is parsePid(String is raw){
-		return FormatUtil:parsePositiveInt(raw: raw);
+	## Parses a strict positive decimal PID string (returning [default] when invalid or `<= 0`).
+	held Function of Int is parsePid(String is raw, Int is default: -1){
+		return FormatUtil:parsePositiveInt(raw: raw, default: default);
 	}
 }

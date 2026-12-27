@@ -1,21 +1,20 @@
 #! Package specLangSpectate:coordinator:interfaces
-#! Narrow capability contract for Process Tree, Process Grid, filtering, and process actions.
+#! Narrow UI-agnostic capability contract for Process Tree, Process Grid, filtering, and actions.
 
-## Drives Process Tree, Process Grid, shared summary/action bars, and confirmation toast.
+## Drives Process Tree, Process Grid, shared summary/action bars, and confirmation overlay.
 Interface is IProcessCoordinator{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]],
-		['base', 'sys', ProcessAction],
-		['base', 'wardrobe', [TableRow, ToastKind, TreeNode]]
+		['specLangSpectate', 'model', [NoticeKind, ProcessGridRow, ProcessTreeRow]]
 	];
 
-	## Emits the root [TreeNode]s for the Process Tree tab.
-	ListEmitter of TreeNode is processTreeRoots;
+	## Emits the root [ProcessTreeRow]s for the Process Tree tab.
+	ListEmitter of ProcessTreeRow is processTreeRoots;
 
-	## Emits structured [TableRow]s (cells, numeric sort keys, tint, row key) for the Process Grid tab.
-	ListEmitter of TableRow is processGridRows;
+	## Emits pure [ProcessGridRow]s for the Process Grid tab.
+	ListEmitter of ProcessGridRow is processGridRows;
 
 	## Emits the summary bar text (`<count> · <cpu>% CPU · <mem> GB`).
 	TextEmitter is processSummary;
@@ -28,11 +27,6 @@ Interface is IProcessCoordinator{
 
 	## Emits the current as-you-type search query.
 	TextEmitter is searchQuery;
-
-	## Returns the process actions supported by the host OS in display order.
-	##
-	## @return: Ordered list of supported [ProcessAction] values.
-	Function of [ProcessAction] is supportedActions();
 
 	## Returns `true` if the host OS supports pausing processes.
 	Function of Boolean is canPause();
@@ -70,19 +64,19 @@ Interface is IProcessCoordinator{
 	## Returns the pre-loaded SVG markup for the Kill action icon.
 	Function of String is killIcon();
 
-	## Emits whether the confirmation toast overlay is visible.
+	## Emits whether the confirmation overlay is visible.
 	BoolEmitter is confirmVisible;
 
-	## Emits the confirmation toast title.
+	## Emits the confirmation overlay title.
 	TextEmitter is confirmTitle;
 
-	## Emits the confirmation toast message.
+	## Emits the confirmation overlay message.
 	TextEmitter is confirmMessage;
 
-	## Emits the confirmation toast severity [ToastKind].
-	EnumEmitter of ToastKind is confirmKind;
+	## Emits the confirmation overlay severity [NoticeKind].
+	EnumEmitter of NoticeKind is confirmKind;
 
-	## Emits the confirmation toast primary button label.
+	## Emits the confirmation overlay primary button label.
 	TextEmitter is confirmActionLabel;
 
 	## Emits the currently selected process ID, or `-1` when none is selected.
@@ -94,29 +88,26 @@ Interface is IProcessCoordinator{
 	## Updates the as-you-type search query to [query].
 	Function is onSearchQueryChange(String is query);
 
-	## Tracks expanded/collapsed state when [node] is toggled in the Process Tree.
-	Function is onTreeNodeToggle(TreeNode is node);
+	## Tracks expanded/collapsed state when node [id] is toggled in the Process Tree.
+	Function is onTreeNodeToggle(String is id, Boolean is expanded);
 
-	## Tracks the selected process when [node] is selected in the Process Tree.
-	Function is onTreeNodeSelect(TreeNode is node);
+	## Tracks the selected process when node [id] is selected in the Process Tree.
+	Function is onTreeNodeSelect(String is id);
 
-	## Opens a mini per-process monitor window for [node] when double-clicked or clicked via link.
-	Function is onTreeNodeOpen(TreeNode is node);
+	## Opens a mini per-process monitor window for node [id].
+	Function is onTreeNodeOpen(String is id);
 
-	## Opens a summed group mini-monitor window for [node] and all its descendants when its badge is clicked.
-	Function is onTreeBadgeClick(TreeNode is node);
+	## Opens a summed group mini-monitor window when the badge for [id] is clicked.
+	Function is onTreeBadgeClick(String is id);
 
 	## Tracks the selected process key (PID string) from the Process Grid.
 	Function is onGridKeySelect(String is key);
 
-	## Opens a mini per-process monitor window for the Process Grid row [key] (PID string).
+	## Opens a mini per-process monitor window for the Process Grid row [key].
 	Function is onGridKeyOpen(String is key);
 
 	## Opens a summed group mini-monitor window when the Process Grid badge for [key] is clicked.
 	Function is onGridKeyBadgeClick(String is key);
-
-	## Requests confirmation for sending [action] to the selected process.
-	Function is onProcessAction(ProcessAction is action);
 
 	## Requests confirmation to pause the currently selected process.
 	Function is pauseSelected();
@@ -136,9 +127,9 @@ Interface is IProcessCoordinator{
 	## Requests confirmation to force-kill the currently selected process.
 	Function is killSelected();
 
-	## Executes the pending confirmed process action and hides the toast.
+	## Executes the pending confirmed process action and hides the overlay.
 	Function is confirmPendingAction();
 
-	## Dismisses the pending confirmation toast without acting.
+	## Dismisses the pending confirmation overlay without acting.
 	Function is cancelPendingAction();
 }

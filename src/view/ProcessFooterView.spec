@@ -25,7 +25,7 @@ Class is ProcessFooterView{
 					optionsEmitter: proc:processFilterOptions,
 					selectedIndex: proc:processFilterIndex,
 					compact: true,
-					tooltip: 'Filter displayed processes',
+					tooltip: MonitorLabels:TIP_PROC_FILTER,
 					onSelect: proc:onProcessFilterChange
 				) as Node,
 				Label(text: proc:processSummary) as Node
@@ -38,7 +38,7 @@ Class is ProcessFooterView{
 					minWidthPt: 100.0,
 					maxWidthPt: 170.0,
 					heightPt: 18.0,
-					tooltip: 'Filter processes by name, PID, or user (fuzzy)',
+					tooltip: MonitorLabels:TIP_PROC_SEARCH,
 					onChange: proc:onSearchQueryChange
 				) as Node
 			]),

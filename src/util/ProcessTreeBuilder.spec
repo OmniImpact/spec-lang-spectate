@@ -1,14 +1,14 @@
 #! Package specLangSpectate:util
-#! Converts a flat snapshot of [ProcessInfo] entries into a parent/child [TreeNode] forest.
+#! Converts a flat snapshot of [ProcessInfo] entries into an immutable [ProcessTreeRow] forest.
 
-## Builds an expandable [TreeNode] hierarchy from [ProcessInfo] parent/child IDs.
+## Builds a pure expandable [ProcessTreeRow] hierarchy from [ProcessInfo] parent/child IDs.
 Class is ProcessTreeBuilder{
 	replace [String] is namespace: ['specLangSpectate', 'util'];
 
 	merge [[String]] is using: [
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', ProcessInfo],
-		['base', 'wardrobe', TreeNode]
+		['specLangSpectate', 'model', ProcessTreeRow]
 	];
 
 	## Returns the direct child count for [pid] in [procs].
@@ -55,88 +55,155 @@ Class is ProcessTreeBuilder{
 		return result;
 	}
 
-	## Returns a map of PID string → total descendant count for [roots].
-	held Function of Map[String, Int] is descendantCounts(Array of TreeNode is roots){
-		local Array of TreeNode is order: Array();
-		local Array of TreeNode is stack: Array();
-		local Map[String, Boolean] is visited: Map();
-		times roots:length() { (Int is i)
-			local TreeNode is rn: roots:get(index: i);
-			if { !visited:has(key: rn:id) } then {
-				visited:set(key: rn:id, value: true);
-				stack:add(item: rn);
+	local held Function is pushUnvisitedKids(
+		Map[Int, Array of Int] is childrenByPpid,
+		Int is cur,
+		Map[Int, Boolean] is inSet,
+		Map[Int, Boolean] is visited,
+		Array of Int is stack
+	){
+		if { !childrenByPpid:has(key: cur) } then { return; }
+		local Array of Int is kids: childrenByPpid:get(key: cur, default: Array());
+		times kids:length() { (Int is j)
+			local Int is ch: kids:get(index: j, default: 0);
+			if { inSet:has(key: ch) && !visited:has(key: ch) } then {
+				visited:set(key: ch, value: true);
+				stack:add(item: ch);
 			}
 		}
-		while { stack:length() > 0 } {
-			local Int is topIdx: stack:length() - 1;
-			local TreeNode is cur: stack:get(index: topIdx);
-			stack:removeAt(index: topIdx);
-			order:add(item: cur);
-			times cur:children:length() { (Int is j)
-				local TreeNode is cn: cur:children:get(index: j);
-				if { !visited:has(key: cn:id) } then {
-					visited:set(key: cn:id, value: true);
-					stack:add(item: cn);
+	}
+
+	## Purely computes PID -> total descendant count from [childrenByPpid] and [allPids].
+	held Function of Map[Int, Int] is descendantCounts(Map[Int, Array of Int] is childrenByPpid, Array of Int is allPids){
+		local Array of Int is order: Array();
+		local Array of Int is stack: Array();
+		local Map[Int, Boolean] is inSet: Map();
+		times allPids:length() { (Int is i)
+			inSet:set(key: allPids:get(index: i, default: 0), value: true);
+		}
+		local Map[Int, Boolean] is visited: Map();
+		times allPids:length() { (Int is i)
+			local Int is pid: allPids:get(index: i, default: 0);
+			if { !visited:has(key: pid) } then {
+				visited:set(key: pid, value: true);
+				stack:add(item: pid);
+				while { stack:length() > 0 } {
+					local Int is topIdx: stack:length() - 1;
+					local Int is cur: stack:get(index: topIdx, default: 0);
+					stack:removeAt(index: topIdx);
+					order:add(item: cur);
+					ProcessTreeBuilder:pushUnvisitedKids(
+						childrenByPpid: childrenByPpid, cur: cur, inSet: inSet, visited: visited, stack: stack
+					);
 				}
 			}
 		}
-		local Map[String, Int] is descById: Map();
+		local Map[Int, Int] is descByPid: Map();
 		local Int is k: order:length() - 1;
 		while { k >= 0 } {
-			local TreeNode is node: order:get(index: k);
+			local Int is pid: order:get(index: k, default: 0);
 			local Int is total: 0;
-			times node:children:length() { (Int is j)
-				local TreeNode is ch: node:children:get(index: j);
-				total: total + 1 + descById:get(key: ch:id, default: 0);
+			if { childrenByPpid:has(key: pid) } then {
+				local Array of Int is kids: childrenByPpid:get(key: pid, default: Array());
+				times kids:length() { (Int is j)
+					local Int is ch: kids:get(index: j, default: 0);
+					if { inSet:has(key: ch) } then {
+						total: total + 1 + descByPid:get(key: ch, default: 0);
+					}
+				}
 			}
-			descById:set(key: node:id, value: total);
-			if { total > 0 } then {
-				node:badgeText: "{{total}}";
-				node:badgeClickable: node:canActivate;
-			}
+			descByPid:set(key: pid, value: total);
 			k: k - 1;
 		}
-		return descById;
+		return descByPid;
 	}
 
-	## Builds root [TreeNode]s displaying each process's name, user, group, PID, and numeric descendant badge.
-	##
-	## Nodes whose ID maps to `true` in [collapsedIds] start collapsed.
-	##
-	## @param procs: Flat list of running processes.
-	## @param collapsedIds: Set of PID keys that the user has collapsed.
-	## @param inspectableByPid: Optional map restricting single-PID mini-monitor activation.
-	## @return: Root [TreeNode]s with nested parent/child links and descendant badges populated.
-	held Function of Array of TreeNode is build(
+	## Builds immutable root [ProcessTreeRow]s with parent/child links and descendant badges.
+	held Function of [ProcessTreeRow] is build(
 		Array of ProcessInfo is procs,
 		Map[String, Boolean] is collapsedIds: Map(),
 		Map[String, Boolean] is inspectableByPid: Map()
 	){
-		local Map[String, TreeNode] is byPid: Map();
-		local Array of TreeNode is nodes: Array();
-		procs:each(action: local Function(ProcessInfo is p){
-			local String is key: p:pid as String;
-			local Array of String is cols: Array([p:user, p:group, key]);
-			local Boolean is isCollapsed: collapsedIds:has(key: key);
-			local Boolean is canOpen: inspectableByPid:get(key: key, default: true);
-			local TreeNode is node: (id: key, label: p:name, expanded: !isCollapsed, canActivate: canOpen, columns: cols);
-			byPid:set(key: key, value: node);
-			nodes:add(item: node);
-		});
-		local Array of TreeNode is roots: Array();
+		local Map[Int, ProcessInfo] is byPid: Map();
+		local Map[Int, Array of Int] is childrenByPpid: Map();
+		local Array of Int is allPids: Array();
 		times procs:length() { (Int is i)
 			local ProcessInfo is p: procs:get(index: i);
-			local TreeNode is node: nodes:get(index: i);
-			local String is pKey: p:ppid as String;
-			if { p:ppid > 0 && p:ppid != p:pid && byPid:has(key: pKey) } then {
-				local TreeNode is parent: byPid:get(key: pKey, default: node);
-				parent:children:add(item: node);
-				parent:expandable: true;
+			byPid:set(key: p:pid, value: p);
+			allPids:add(item: p:pid);
+		}
+		local Array of Int is rootPids: Array();
+		times procs:length() { (Int is i)
+			local ProcessInfo is p: procs:get(index: i);
+			if { p:ppid > 0 && p:ppid != p:pid && byPid:has(key: p:ppid) } then {
+				if { !childrenByPpid:has(key: p:ppid) } then {
+					childrenByPpid:set(key: p:ppid, value: Array());
+				}
+				childrenByPpid:get(key: p:ppid, default: Array()):add(item: p:pid);
 			} else {
-				roots:add(item: node);
+				rootPids:add(item: p:pid);
 			}
 		}
-		ProcessTreeBuilder:descendantCounts(roots: roots);
+		local Map[Int, Int] is descByPid: ProcessTreeBuilder:descendantCounts(childrenByPpid: childrenByPpid, allPids: allPids);
+		local Array of Int is order: Array();
+		local Array of Int is stack: Array();
+		local Map[Int, Boolean] is seen: Map();
+		times rootPids:length() { (Int is i)
+			local Int is rp: rootPids:get(index: i, default: 0);
+			if { !seen:has(key: rp) } then { seen:set(key: rp, value: true); stack:add(item: rp); }
+		}
+		while { stack:length() > 0 } {
+			local Int is top: stack:length() - 1;
+			local Int is cur: stack:get(index: top, default: 0);
+			stack:removeAt(index: top);
+			order:add(item: cur);
+			if { childrenByPpid:has(key: cur) } then {
+				local Array of Int is kids: childrenByPpid:get(key: cur, default: Array());
+				times kids:length() { (Int is j)
+					local Int is ch: kids:get(index: j, default: 0);
+					if { !seen:has(key: ch) } then { seen:set(key: ch, value: true); stack:add(item: ch); }
+				}
+			}
+		}
+		local Map[Int, ProcessTreeRow] is built: Map();
+		local Int is k: order:length() - 1;
+		while { k >= 0 } {
+			local Int is pid: order:get(index: k, default: 0);
+			local ProcessInfo is p: byPid:get(key: pid, default: ProcessInfo());
+			local String is key: pid as String;
+			local [ProcessTreeRow] is childRows: [];
+			if { childrenByPpid:has(key: pid) } then {
+				local Array of Int is kids: childrenByPpid:get(key: pid, default: Array());
+				times kids:length() { (Int is j)
+					local Int is chPid: kids:get(index: j, default: 0);
+					if { built:has(key: chPid) } then {
+						childRows:push(item: built:get(key: chPid, default: ProcessTreeRow()));
+					}
+				}
+			}
+			local Int is desc: descByPid:get(key: pid, default: 0);
+			local Boolean is canOpen: inspectableByPid:get(key: key, default: true);
+			local ProcessTreeRow is row: (
+				id: key,
+				label: p:name,
+				columns: [p:user, p:group, key],
+				expandable: childRows:length() > 0,
+				expanded: !collapsedIds:has(key: key),
+				canActivate: canOpen,
+				badgeText: if { desc > 0 } then { "{{desc}}" } else { '' },
+				badgeClickable: desc > 0 && canOpen,
+				children: childRows
+			);
+			built:set(key: pid, value: row);
+			k: k - 1;
+		}
+		local [ProcessTreeRow] is roots: [];
+		times rootPids:length() { (Int is i)
+			local Int is rp: rootPids:get(index: i, default: 0);
+			if { built:has(key: rp) } then {
+				roots:push(item: built:get(key: rp, default: ProcessTreeRow()));
+			}
+		}
 		return roots;
 	}
 }

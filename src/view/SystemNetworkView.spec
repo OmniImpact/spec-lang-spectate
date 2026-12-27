@@ -1,18 +1,18 @@
 #! Package specLangSpectate:view
 #! Pure declarative System & Network tab view (host details, unstacked RX/TX line chart, interfaces).
 
-## Builds the System & Network tab page bound to [ISystemNetworkCoordinator].
+## Builds the System & Network tab page bound to [ISystemNetworkCoordinator] and [ChartUiAdapter].
 Class is SystemNetworkView{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'chart', [ChartColor, ChartLegend, ChartLegendItem, IChartLayer]],
 		['base', 'chart', 'layer', 'graph', LineOverlapMode],
-		['base', 'scrap', ScrollView],
 		['base', 'signal', TextEmitter],
-		['base', 'stitch', [Bar, Chart, GridLayer, GroupBox, Label, LineLayer, ListColumn, Panel]],
+		['base', 'stitch', [Bar, Chart, GridLayer, GroupBox, Label, LineLayer, ListColumn, Panel, ScrollView]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row]],
+		['specLangSpectate', 'adapter', ChartUiAdapter],
 		['specLangSpectate', 'coordinator', 'interfaces', ISystemNetworkCoordinator],
 		['specLangSpectate', 'model', NetInterfaceRow],
 		['specLangSpectate', 'util', MonitorLabels]
@@ -59,15 +59,15 @@ Class is SystemNetworkView{
 		);
 	}
 
-	local held Function of Node is buildNetworkChartBox(ISystemNetworkCoordinator is sysNet){
+	local held Function of Node is buildNetworkChartBox(ISystemNetworkCoordinator is sysNet, ChartUiAdapter is charts){
 		local Chart is netChart: (
 			layers: Array([
-				GridLayer(rows: 3, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: ' MB/s') as IChartLayer,
+				GridLayer(rows: 3, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: MonitorLabels:UNIT_MB_S) as IChartLayer,
 				LineLayer(
-					series: sysNet:networkSeries,
+					series: charts:map(source: sysNet:networkSeries, fillAlpha: 0),
 					useSeriesColor: true,
 					fillAlpha: 0,
-					unitSuffix: ' MB/s',
+					unitSuffix: MonitorLabels:UNIT_MB_S,
 					overlapMode: LineOverlapMode:BLEND
 				) as IChartLayer
 			]),
@@ -101,22 +101,23 @@ Class is SystemNetworkView{
 						gapPt: 8.0,
 						crossAlign: Align:CENTER,
 						children: Array([
-							Label(text: row:name, bold: true) as Node,
-							Label(text: row:statusText, muted: true) as Node,
-							Label(text: row:ratesText) as Node
+							Label(text: row:name(), bold: true) as Node,
+							Label(text: row:statusText(), muted: true) as Node,
+							Label(text: row:ratesText()) as Node
 						])
 					) as Node,
-					Label(text: row:totalsText, muted: true) as Node
+					Label(text: row:totalsText(), muted: true) as Node
 				])
 			) as Node
 		);
 	}
 
-	## Returns the pure declarative System & Network tab page bound to [sysNet].
+	## Returns the pure declarative System & Network tab page bound to [sysNet] and [charts].
 	##
 	## @param sysNet: System & Network coordination contract supplying host vitals and network series.
+	## @param charts: Chart UI adapter mapping pure series data to `ChartSeries`.
 	## @return: Declarative System & Network [Node] tree.
-	held Function of Node is build(ISystemNetworkCoordinator is sysNet){
+	held Function of Node is build(ISystemNetworkCoordinator is sysNet, ChartUiAdapter is charts){
 		local ListColumn of NetInterfaceRow is ifaceCol: (
 			items: sysNet:interfaces,
 			gapPt: 6.0,
@@ -139,7 +140,7 @@ Class is SystemNetworkView{
 				flexFlags: Array([false, true, true]),
 				children: Array([
 					SystemNetworkView:buildHostBox(sysNet: sysNet),
-					SystemNetworkView:buildNetworkChartBox(sysNet: sysNet),
+					SystemNetworkView:buildNetworkChartBox(sysNet: sysNet, charts: charts),
 					ifaceBox
 				])
 			) as Node

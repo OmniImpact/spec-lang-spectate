@@ -1,5 +1,5 @@
 #! Package specLangSpectate:model
-#! Plain data snapshot of host status and network interface counters.
+#! Immutable snapshot of host status and network interface counters.
 
 ## Thread-safe payload passed from the background sampler to the UI thread.
 Class is NetworkSnapshot{
@@ -10,10 +10,27 @@ Class is NetworkSnapshot{
 		['base', 'sys', [HostStatus, NetInterfaceStats]]
 	];
 
+	local HostStatus is _hostStatus: ();
+	local Array of NetInterfaceStats is _interfaces: Array();
+	local Int is _sampledAtMs: 0;
+
+	## Initializes an immutable [NetworkSnapshot].
+	replace Function is init(
+		HostStatus is hostStatus: (),
+		Array of NetInterfaceStats is interfaces: Array(),
+		Int is sampledAtMs: 0
+	){
+		_hostStatus: hostStatus;
+		_interfaces: interfaces;
+		_sampledAtMs: sampledAtMs;
+	}
+
 	## Live host uptime and 1/5/15-minute load averages.
-	HostStatus is hostStatus: ();
+	Function of HostStatus is hostStatus(){ _hostStatus }
+
 	## Cumulative receive/transmit byte counters for non-loopback interfaces.
-	Array of NetInterfaceStats is interfaces: Array();
+	Function of Array of NetInterfaceStats is interfaces(){ _interfaces }
+
 	## Monotonic sample timestamp in milliseconds.
-	Int is sampledAtMs: 0;
+	Function of Int is sampledAtMs(){ _sampledAtMs }
 }

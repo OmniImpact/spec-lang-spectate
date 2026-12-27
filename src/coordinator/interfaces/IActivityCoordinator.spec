@@ -6,8 +6,8 @@ Interface is IActivityCoordinator{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'chart', ChartSeries],
-		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter, TextEmitter]],
+		['specLangSpectate', 'model', ChartSeriesData]
 	];
 
 	## Emits the active history window button label (e.g. `'30s'`).
@@ -49,28 +49,23 @@ Interface is IActivityCoordinator{
 	## Emits formatted total Swap text for the bottom of the gauge fraction (e.g. `'8 GB'`).
 	TextEmitter is swapTotalLabel;
 
-	## Emits immutable per-core [ChartSeries] snapshots for the stacked-line chart.
-	ListEmitter of ChartSeries is cpuSeries;
+	## Emits immutable per-core [ChartSeriesData] snapshots for the stacked-line chart.
+	ListEmitter of ChartSeriesData is cpuSeries;
 
 	## Emits immutable per-core CPU% snapshots (0.0..100.0) for the bar chart.
 	ListEmitter of Float is cpuCoreBars;
 
-	## Emits immutable stacked memory [ChartSeries] snapshots (`Used`, `Buffers`, `Cached` in GB).
-	ListEmitter of ChartSeries is memorySeries;
+	## Emits immutable stacked memory [ChartSeriesData] snapshots (`Used`, `Buffers`, `Cached` in GB).
+	ListEmitter of ChartSeriesData is memorySeries;
 
-	## Emits immutable GPU utilization [ChartSeries] snapshot (empty when no GPU is present).
-	ListEmitter of ChartSeries is gpuUsageSeries;
+	## Emits immutable GPU utilization [ChartSeriesData] snapshot (empty when no GPU is present).
+	ListEmitter of ChartSeriesData is gpuUsageSeries;
 
-	## Emits immutable GPU VRAM utilization [ChartSeries] snapshot (empty when no GPU is present).
-	ListEmitter of ChartSeries is gpuMemorySeries;
+	## Emits immutable GPU VRAM utilization [ChartSeriesData] snapshot (empty when no GPU is present).
+	ListEmitter of ChartSeriesData is gpuMemorySeries;
 
 	## Emits the stacked-chart upper Y bound (`coreCount * 100.0`, minimum `100.0`).
 	FloatEmitter is maxStackedY;
-
-	## Returns the active history window sample capacity.
-	##
-	## @return: Maximum number of retained samples per series.
-	Function of Int is maxSamples();
 
 	## Emits the OS name footer text.
 	TextEmitter is cpuSummary;
@@ -94,18 +89,12 @@ Interface is IActivityCoordinator{
 	FloatEmitter is gpuMemoryMaxGb;
 
 	## Returns the pre-loaded SVG markup for the per-core bars toggle icon.
-	##
-	## @return: SVG source string.
 	Function of String is coreBarsIcon();
 
 	## Returns the pre-loaded SVG markup for the CPU temperature toggle icon.
-	##
-	## @return: SVG source string.
 	Function of String is flameIcon();
 
 	## Returns the pre-loaded SVG markup for the Swap gauge toggle icon.
-	##
-	## @return: SVG source string.
 	Function of String is swapIcon();
 
 	## Toggles the history-window duration popover.
@@ -115,13 +104,9 @@ Interface is IActivityCoordinator{
 	Function is closeWindowPopover();
 
 	## Updates the editable text in the history-window popover.
-	##
-	## @param raw: Raw text entered by the user.
 	Function is onWindowInputChange(String is raw);
 
 	## Parses and applies the requested history window in seconds, closing the popover.
-	##
-	## @param raw: Raw seconds string to parse and clamp to `5..3600`.
 	Function is applyWindowSeconds(String is raw);
 
 	## Applies the current [cpuWindowInput] text as the history window and closes the popover.

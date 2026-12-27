@@ -1,16 +1,37 @@
 #! Package specLangSpectate:model
-#! Pre-formatted display payload for a network interface row on the System & Network tab.
+#! Immutable display payload for a network interface row on the System & Network tab.
 
 ## Immutable view payload emitted for each active network interface.
 Class is NetInterfaceRow{
 	replace [String] is namespace: ['specLangSpectate', 'model'];
 
+	local String is _name: '';
+	local String is _statusText: '';
+	local String is _ratesText: '';
+	local String is _totalsText: '';
+
+	## Initializes an immutable [NetInterfaceRow].
+	replace Function is init(
+		String is name: '',
+		String is statusText: '',
+		String is ratesText: '',
+		String is totalsText: ''
+	){
+		_name: name;
+		_statusText: statusText;
+		_ratesText: ratesText;
+		_totalsText: totalsText;
+	}
+
 	## Interface name (e.g. `'enp5s0'`, `'wlan0'`).
-	String is name: '';
-	## Formatted link state and speed (e.g. `'Up · 1000 Mbps'` or `'Down'`).
-	String is statusText: '';
-	## Formatted live RX/TX throughput string (e.g. `'RX 1.2 MB/s · TX 0.4 MB/s'`).
-	String is ratesText: '';
-	## Formatted cumulative RX/TX totals string (e.g. `'Total: 4.2 GB RX · 1.1 GB TX'`).
-	String is totalsText: '';
+	Function of String is name(){ _name }
+
+	## Formatted link state and speed.
+	Function of String is statusText(){ _statusText }
+
+	## Formatted live RX/TX throughput string.
+	Function of String is ratesText(){ _ratesText }
+
+	## Formatted cumulative RX/TX totals string.
+	Function of String is totalsText(){ _totalsText }
 }

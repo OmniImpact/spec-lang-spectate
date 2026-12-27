@@ -1,5 +1,5 @@
 #! Package specLangSpectate:model
-#! Plain data snapshot of mounted partitions and block-device I/O counters.
+#! Immutable snapshot of mounted partitions and block-device I/O counters.
 
 ## Thread-safe payload passed from the background sampler to the UI thread.
 Class is DiskSnapshot{
@@ -10,10 +10,27 @@ Class is DiskSnapshot{
 		['base', 'sys', [DiskIoStats, DiskPartition]]
 	];
 
+	local Array of DiskPartition is _partitions: Array();
+	local Array of DiskIoStats is _ioStats: Array();
+	local Int is _sampledAtMs: 0;
+
+	## Initializes an immutable [DiskSnapshot].
+	replace Function is init(
+		Array of DiskPartition is partitions: Array(),
+		Array of DiskIoStats is ioStats: Array(),
+		Int is sampledAtMs: 0
+	){
+		_partitions: partitions;
+		_ioStats: ioStats;
+		_sampledAtMs: sampledAtMs;
+	}
+
 	## Mounted filesystem partitions sampled from the host OS.
-	Array of DiskPartition is partitions: Array();
+	Function of Array of DiskPartition is partitions(){ _partitions }
+
 	## Cumulative block-device I/O counters sampled from the host OS.
-	Array of DiskIoStats is ioStats: Array();
+	Function of Array of DiskIoStats is ioStats(){ _ioStats }
+
 	## Monotonic sample timestamp in milliseconds.
-	Int is sampledAtMs: 0;
+	Function of Int is sampledAtMs(){ _sampledAtMs }
 }
