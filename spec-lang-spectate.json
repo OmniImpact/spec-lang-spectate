@@ -1,6 +1,6 @@
 {
   "name": "Spectate System Monitor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "specLangCommit": "1fdbc123dd37be1045cc8994c23cd96fed0ad78c",
   "source": "src/Main.spec",
   "output": "bin/spectate",

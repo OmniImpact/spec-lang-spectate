@@ -10,7 +10,7 @@ Class of SpecUnitTest is MainTest{
 		['base', 'data', [JsonMapOptions, JsonMapper]],
 		['base', 'fabric', ThemePreset],
 		['base', 'signal', ListEmitter],
-		['base', 'struct', [Array, Map]],
+		['base', 'struct', Array],
 		['base', 'sys', [DiskIoStats, DiskPartition, GpuStats, HardwareInfo, HostStatus, MemoryStats, NetInterfaceStats, ProcessAction, ProcessInfo]],
 		['base', 'wardrobe', [ToastKind, TreeNode]],
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
@@ -716,10 +716,10 @@ Class of SpecUnitTest is MainTest{
 			ProcessInfo(pid: 11, ppid: 1, name: 'childB', user: 'alice', group: 'staff'),
 			ProcessInfo(pid: 20, ppid: 10, name: 'grandchild', user: 'alice', group: 'staff')
 		]);
-		local Map[Int, Array of Int] is children: Map();
+		local [Int: Array of Int] is children: ();
 		children:set(key: 1, value: Array([10, 11]));
 		children:set(key: 10, value: Array([20]));
-		local Map[Int, Int] is counts: ProcessTreeBuilder:descendantCounts(childrenByPpid: children, allPids: Array([1, 10, 11, 20]));
+		local [Int: Int] is counts: ProcessTreeBuilder:descendantCounts(childrenByPpid: children, allPids: [1, 10, 11, 20]);
 		Assert:areEqualInt(3, counts:get(key: 1, default: 0));
 		Assert:areEqualInt(1, counts:get(key: 10, default: 0));
 		Assert:areEqualInt(0, counts:get(key: 11, default: 0));

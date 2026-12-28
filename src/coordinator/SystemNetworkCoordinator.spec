@@ -7,7 +7,7 @@ Class of ISystemNetworkCoordinator, IRefreshListener is SystemNetworkCoordinator
 
 	merge [[String]] is using: [
 		['base', 'signal', [FloatEmitter, ListEmitter, TextEmitter]],
-		['base', 'struct', [Array, Map]],
+		['base', 'struct', Array],
 		['base', 'sys', [HardwareInfo, HostStatus, NetInterfaceStats]],
 		['specLangSpectate', 'coordinator', 'interfaces', [IClock, IHardwareInfoProvider, IRefreshListener, ISystemNetworkCoordinator, ISystemNetworkProvider]],
 		['specLangSpectate', 'model', [ChartSeriesData, ChartSeriesRole, NetInterfaceRow, NetworkSnapshot]],
@@ -18,7 +18,7 @@ Class of ISystemNetworkCoordinator, IRefreshListener is SystemNetworkCoordinator
 	local IClock is clock;
 	local Int is refreshMs: 1000;
 	local Int is prevSampleMs: 0;
-	local Map[String, NetInterfaceStats] is prevByName: Map();
+	local [String: NetInterfaceStats] is prevByName: ();
 	local Array of Float is rxHist: Array();
 	local Array of Float is txHist: Array();
 
@@ -98,7 +98,7 @@ Class of ISystemNetworkCoordinator, IRefreshListener is SystemNetworkCoordinator
 		loadAvgLabel:emit(value: "{{l1}} · {{l5}} · {{l15}}");
 
 		local Int is elapsedMs: MetricMath:elapsedMs(prevMs: prevSampleMs, nowMs: snap:sampledAtMs());
-		local Map[String, NetInterfaceStats] is nextPrev: Map();
+		local [String: NetInterfaceStats] is nextPrev: ();
 		local [NetInterfaceRow] is rows: [];
 		local Int is aggRxTenths: 0;
 		local Int is aggTxTenths: 0;

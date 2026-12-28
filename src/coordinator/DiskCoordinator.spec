@@ -7,7 +7,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, ListEmitter, TextEmitter]],
-		['base', 'struct', [Array, Map]],
+		['base', 'struct', Array],
 		['base', 'sys', [DiskIoStats, DiskPartition]],
 		['specLangSpectate', 'coordinator', 'interfaces', [IClock, IDiskCoordinator, IDiskProvider]],
 		['specLangSpectate', 'model', [DiskIoRow, DiskSnapshot, DiskVolumeRow]],
@@ -20,7 +20,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 	replace ListEmitter of DiskIoRow is unmatchedIo: ();
 	replace BoolEmitter is hasUnmatchedIo: (initial: false);
 	replace TextEmitter is summary: (initial: '');
-	local Map[String, DiskIoStats] is prevDiskIoByDev: Map();
+	local [String: DiskIoStats] is prevDiskIoByDev: ();
 	local Int is prevDiskSampleMs: 0;
 	local Boolean is hasDiskIo: false;
 
@@ -65,7 +65,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 		return trimmed;
 	}
 
-	local Function of String is matchIoDevice(String is partDev, Map[String, DiskIoRow] is ioByDev){
+	local Function of String is matchIoDevice(String is partDev, [String: DiskIoRow] is ioByDev){
 		local String is base: deviceBaseName(devPath: partDev);
 		if { ioByDev:has(key: base) } then { return base; }
 		local String is parent: stripTrailingDigits(s: base);
@@ -92,8 +92,8 @@ Class of IDiskCoordinator is DiskCoordinator{
 	## Updates volume cards (grouping matching I/O with each partition) and summary footer.
 	Function is applySnapshot(DiskSnapshot is snap){
 		local Int is elapsedMs: MetricMath:elapsedMs(prevMs: prevDiskSampleMs, nowMs: snap:sampledAtMs());
-		local Map[String, DiskIoStats] is nextIoByDev: Map();
-		local Map[String, DiskIoRow] is ioRowsByDev: Map();
+		local [String: DiskIoStats] is nextIoByDev: ();
+		local [String: DiskIoRow] is ioRowsByDev: ();
 		local Int is totalReadTenths: 0;
 		local Int is totalWriteTenths: 0;
 		local Array of DiskIoStats is ios: snap:ioStats();
@@ -128,8 +128,9 @@ Class of IDiskCoordinator is DiskCoordinator{
 			ioRowsByDev:set(key: st:device, value: row);
 		}
 
-		local Map[String, Boolean] is matchedDevs: Map();
+		local [String: Boolean] is matchedDevs: ();
 		local [DiskVolumeRow] is volRows: [];
+		local DiskIoRow is emptyIo: ();
 		local Int is totalBytesSum: 0;
 		local Int is usedBytesSum: 0;
 		local Array of DiskPartition is parts: snap:partitions();
@@ -140,7 +141,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 			local String is devKey: matchIoDevice(partDev: p:device, ioByDev: ioRowsByDev);
 			local Boolean is hasMatch: devKey:length() > 0;
 			if { hasMatch } then { matchedDevs:set(key: devKey, value: true); }
-			local DiskIoRow is io: if { hasMatch } then { ioRowsByDev:get(key: devKey, default: DiskIoRow()) } else { DiskIoRow() };
+			local DiskIoRow is io: if { hasMatch } then { ioRowsByDev:get(key: devKey, default: emptyIo) } else { emptyIo };
 			volRows:push(item: buildVolumeRow(p: p, hasIo: hasMatch, io: io));
 		}
 
@@ -148,7 +149,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 		times ios:length() { (Int is i)
 			local String is dev: ios:get(index: i):device;
 			if { !matchedDevs:has(key: dev) } then {
-				unmatched:push(item: ioRowsByDev:get(key: dev, default: DiskIoRow()));
+				unmatched:push(item: ioRowsByDev:get(key: dev, default: emptyIo));
 			}
 		}
 

@@ -6,7 +6,6 @@ Class of IMiniMonitorWindowPort is MiniMonitorWindowAdapter{
 	replace [String] is namespace: ['specLangSpectate', 'adapter'];
 
 	merge [[String]] is using: [
-		['base', 'struct', [Array, Map]],
 		['base', 'suit', [SuitApp, SuitSecondaryWindow]],
 		['specLangSpectate', 'adapter', ChartUiAdapter],
 		['specLangSpectate', 'coordinator', 'interfaces', [IMiniMonitorCoordinator, IMiniMonitorWindowPort]],
@@ -14,8 +13,8 @@ Class of IMiniMonitorWindowPort is MiniMonitorWindowAdapter{
 	];
 
 	local SuitApp is app;
-	local Map[String, SuitSecondaryWindow] is windows: Map();
-	local Map[String, ChartUiAdapter] is chartAdapters: Map();
+	local [String: SuitSecondaryWindow] is windows: ();
+	local [String: ChartUiAdapter] is chartAdapters: ();
 	local Function(String) is onClosed: local Function(String is _key){};
 
 	## Initializes [MiniMonitorWindowAdapter] bound to [app].
@@ -89,7 +88,7 @@ Class of IMiniMonitorWindowPort is MiniMonitorWindowAdapter{
 
 	## Disposes all tracked [ChartUiAdapter] subscriptions during shutdown.
 	Function is disposeAll(){
-		local Array of String is ks: chartAdapters:keys();
+		local [String] is ks: chartAdapters:keys();
 		times ks:length() { (Int is i)
 			releaseAdapter(key: ks:get(index: i, default: ''));
 		}

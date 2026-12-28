@@ -6,7 +6,6 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'struct', [Array, Map]],
 		['base', 'sys', SpinLock],
 		['specLangSpectate', 'coordinator', [ActivityCoordinator, MiniMonitorCoordinator, SystemNetworkCoordinator]],
 		['specLangSpectate', 'coordinator', 'interfaces', [
@@ -23,10 +22,11 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 	local IMiniMonitorWindowPort is windowPort;
 	local ActivityCoordinator is actCoord;
 	local SystemNetworkCoordinator is sysNetCoord;
-	local Map[String, MiniMonitorCoordinator] is coords: Map();
+	local [String: MiniMonitorCoordinator] is coords: ();
 	local SpinLock is keysLock: ();
-	local Array of String is openKeys: Array();
+	local [String] is openKeys: [];
 	local Int is currentRateMs: 1000;
+	local MiniMonitorCoordinator is fallbackCoord;
 
 	## Initializes [MiniMonitorManager] with injected ports.
 	replace Function is init(
@@ -47,6 +47,7 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 		:actCoord: actCoord;
 		:sysNetCoord: sysNetCoord;
 		currentRateMs: if({ initialRateMs > 0 }, { initialRateMs }, { 1000 });
+		fallbackCoord: (pid: 0, name: '', provider: procProvider, clock: clock, icons: icons, windowPort: windowPort);
 	}
 
 	local held Function of String is keyFor(Int is pid, Boolean is asGroup){
@@ -81,7 +82,7 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 		);
 		coords:set(key: key, value: mc);
 		keysLock:lock();
-		openKeys:add(item: key);
+		openKeys:push(item: key);
 		keysLock:unlock();
 		windowPort:openWindow(mini: mc, key: key);
 	}
@@ -98,14 +99,12 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 	Function is unregister(String is key){
 		coords:remove(key: key);
 		keysLock:lock();
-		local Int is i: 0;
-		while { i < openKeys:length() } {
-			if { openKeys:get(index: i, default: '') == key } then {
-				openKeys:removeAt(index: i);
-			} else {
-				i++;
-			}
+		local [String] is nextKeys: [];
+		times openKeys:length() { (Int is i)
+			local String is existing: openKeys:get(index: i, default: '');
+			if { existing != key } then { nextKeys:push(item: existing); }
 		}
+		openKeys: nextKeys;
 		keysLock:unlock();
 	}
 
@@ -113,25 +112,22 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 	replace Function is onRefreshMsChanged(Int is ms){
 		if { ms <= 0 } then { return; }
 		currentRateMs: ms;
-		if { coords:length() == 0 } then { return; }
-		local Array of String is ks: coords:keys();
-		local MiniMonitorCoordinator is fallback: (
-			pid: 0, name: '', provider: procProvider, clock: clock, icons: icons, windowPort: windowPort
-		);
+		if { coords:isEmpty() } then { return; }
+		local [String] is ks: coords:keys();
 		times ks:length() { (Int is i)
 			local String is k: ks:get(index: i, default: '');
 			if { coords:has(key: k) } then {
-				coords:get(key: k, default: fallback):setRefreshMs(ms: ms);
+				coords:get(key: k, default: fallbackCoord):setRefreshMs(ms: ms);
 			}
 		}
 	}
 
 	## Samples all currently open mini-monitors safely from a background sampler thread.
 	Function of [ProcessDetailSnapshot] is sampleOpen(IProcessProvider is workerProvider, IClock is workerClock){
-		local Array of String is copy: Array();
+		local [String] is copy: [];
 		keysLock:lock();
 		times openKeys:length() { (Int is i)
-			copy:add(item: openKeys:get(index: i, default: ''));
+			copy:push(item: openKeys:get(index: i, default: ''));
 		}
 		keysLock:unlock();
 		local [ProcessDetailSnapshot] is out: [];
@@ -152,22 +148,19 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 
 	## Applies a batch of mini-monitor snapshots and syncs system fallback series on the UI thread.
 	Function is applySnapshots([ProcessDetailSnapshot] is snaps){
-		if { coords:length() == 0 } then { return; }
-		local Array of String is ks: coords:keys();
-		local MiniMonitorCoordinator is fallback: (
-			pid: 0, name: '', provider: procProvider, clock: clock, icons: icons, windowPort: windowPort
-		);
+		if { coords:isEmpty() } then { return; }
+		local [String] is ks: coords:keys();
 		times snaps:length() { (Int is i)
 			local ProcessDetailSnapshot is ds: snaps:get(index: i);
 			local String is key: MiniMonitorManager:keyFor(pid: ds:pid(), asGroup: ds:isGroup());
 			if { coords:has(key: key) } then {
-				coords:get(key: key, default: fallback):applySnapshot(snap: ds);
+				coords:get(key: key, default: fallbackCoord):applySnapshot(snap: ds);
 			}
 		}
 		times ks:length() { (Int is j)
 			local String is k: ks:get(index: j, default: '');
 			if { coords:has(key: k) } then {
-				coords:get(key: k, default: fallback):updateSystemSeries(
+				coords:get(key: k, default: fallbackCoord):updateSystemSeries(
 					gpuUsage: actCoord:gpuUsageSeries:current(),
 					gpuMem: actCoord:gpuMemorySeries:current(),
 					gpuMemMax: actCoord:gpuMemoryMaxGb:current(),

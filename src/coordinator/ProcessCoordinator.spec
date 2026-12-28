@@ -7,7 +7,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]],
-		['base', 'struct', [Array, Map]],
+		['base', 'struct', Array],
 		['base', 'sys', [ProcessAction, ProcessInfo]],
 		['specLangSpectate', 'coordinator', [ProcessActionCapabilities]],
 		['specLangSpectate', 'coordinator', 'interfaces', [IClock, IIconProvider, IProcessCoordinator, IProcessNavigator, IProcessProvider]],
@@ -39,9 +39,9 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	replace TextEmitter is confirmMessage: (initial: '');
 	replace EnumEmitter of NoticeKind is confirmKind: (initial: NoticeKind:WARNING);
 	replace TextEmitter is confirmActionLabel: (initial: MonitorLabels:CONFIRM);
-	local Map[String, Boolean] is collapsedIds: Map();
-	local Map[String, Int] is prevCpuUsByPid: Map();
-	local Map[String, Int] is lastCpuTenthsByPid: Map();
+	local [String: Boolean] is collapsedIds: ();
+	local [String: Int] is prevCpuUsByPid: ();
+	local [String: Int] is lastCpuTenthsByPid: ();
 	local ProcessSnapshot is lastSnap: ();
 	local Int is prevSampleMs: 0;
 	local Int is coreCount: 1;
@@ -92,20 +92,22 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	## Updates the Process Tree, Process Grid, and summary emitters from [snap].
 	Function is applySnapshot(ProcessSnapshot is snap){
 		local Array of ProcessInfo is procs: snap:procs();
-		if { collapsedIds:length() > 0 } then {
-			local Map[String, Boolean] is alive: Map();
+		if { !collapsedIds:isEmpty() } then {
+			local [String: Boolean] is alive: ();
 			procs:each(action: local Function(ProcessInfo is p){
 				alive:set(key: p:pid as String, value: true);
 			});
-			local Map[String, Boolean] is pruned: Map();
-			collapsedIds:keys():each(action: local Function(String is id){
+			local [String: Boolean] is pruned: ();
+			local [String] is prevIds: collapsedIds:keys();
+			times prevIds:length() { (Int is i)
+				local String is id: prevIds:get(index: i, default: '');
 				if { alive:has(key: id) } then { pruned:set(key: id, value: true); }
-			});
+			}
 			collapsedIds: pruned;
 		}
 		local Int is elapsedMs: MetricMath:elapsedMs(prevMs: prevSampleMs, nowMs: snap:sampledAtMs());
-		local Map[String, Int] is nextCpuByPid: Map();
-		local Map[String, Int] is cpuTenthsByPid: Map();
+		local [String: Int] is nextCpuByPid: ();
+		local [String: Int] is cpuTenthsByPid: ();
 		local Array of Int is cpuUsArr: snap:cpuUs();
 		times procs:length() { (Int is i)
 			local ProcessInfo is p: procs:get(index: i);
@@ -155,11 +157,11 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		local Array of Int is mems: lastSnap:memKb();
 		local Array of Boolean is canInsp: lastSnap:inspectable();
 		local Array of ProcessInfo is filteredProcs: Array();
-		local Array of Int is filteredMemKb: Array();
-		local Map[String, Boolean] is inspectMap: Map();
-		local Map[Int, ProcessInfo] is byPid: Map();
-		local Map[Int, Array of Int] is childrenByPpid: Map();
-		local Array of Int is allPids: Array();
+		local [Int] is filteredMemKb: [];
+		local [String: Boolean] is inspectMap: ();
+		local [Int: ProcessInfo] is byPid: ();
+		local [Int: Array of Int] is childrenByPpid: ();
+		local [Int] is allPids: [];
 		local Int is scopeCount: 0;
 		local Int is totalCpuTenths: 0;
 		local Int is totalMemKb: 0;
@@ -175,10 +177,10 @@ Class of IProcessCoordinator is ProcessCoordinator{
 				totalMemKb: totalMemKb + curMemKb;
 				if { ProcessMatcher:matches(proc: p, query: query) } then {
 					filteredProcs:add(item: p);
-					filteredMemKb:add(item: curMemKb);
+					filteredMemKb:push(item: curMemKb);
 					inspectMap:set(key: pidKey, value: canOpen);
 					byPid:set(key: p:pid, value: p);
-					allPids:add(item: p:pid);
+					allPids:push(item: p:pid);
 				}
 			}
 		}
@@ -192,7 +194,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 			}
 		}
 		local [ProcessTreeRow] is roots: ProcessTreeBuilder:build(procs: filteredProcs, collapsedIds: collapsedIds, inspectableByPid: inspectMap);
-		local Map[Int, Int] is descByPid: ProcessTreeBuilder:descendantCounts(childrenByPpid: childrenByPpid, allPids: allPids);
+		local [Int: Int] is descByPid: ProcessTreeBuilder:descendantCounts(childrenByPpid: childrenByPpid, allPids: allPids);
 		local [ProcessGridRow] is gridRows: [];
 		times filteredProcs:length() { (Int is i)
 			local ProcessInfo is p: filteredProcs:get(index: i);

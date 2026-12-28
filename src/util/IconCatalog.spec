@@ -6,13 +6,12 @@ Class of IIconProvider is IconCatalog{
 	replace [String] is namespace: ['specLangSpectate', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Map],
 		['base', 'sys', ProcessAction],
 		['specLangSpectate', 'coordinator', 'interfaces', IIconProvider],
 		['specLangSpectate', 'util', MonitorIcons]
 	];
 
-	local Map[String, String] is cache: Map();
+	local [String: String] is cache: ();
 
 	## Initializes [IconCatalog], optionally preloading all known icon paths.
 	replace Function is init(Boolean is preload: true){
