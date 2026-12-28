@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - 'v[0-9][0-9].[0-9][0-9].[0-9][0-9][0-9]'
+      - 'v[0-9]*.[0-9]*.[0-9]*'
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -44,29 +44,6 @@ jobs:
       run:
         shell: ${{ matrix.os == 'windows-latest' && 'msys2 {0}' || 'bash' }}
     steps:
-      - name: Setup MSYS2 UCRT64 (Windows)
-        if: matrix.os == 'windows-latest'
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            git
-            diffutils
-            mingw-w64-ucrt-x86_64-clang
-            mingw-w64-ucrt-x86_64-lld
-            mingw-w64-ucrt-x86_64-lldb
-
-      - name: Install clang (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang lld gdb
-
-      - name: Install LLVM (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install llvm
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
-
       - name: Checkout spec-lang-spectate
         uses: actions/checkout@v5
         with:
@@ -90,6 +67,29 @@ jobs:
           repository: OmniImpact/spec-lang
           ref: ${{ steps.pin.outputs.sha }}
           path: spec-lang
+
+      - name: Setup MSYS2 UCRT64 (Windows)
+        if: matrix.os == 'windows-latest'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            diffutils
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-lld
+            mingw-w64-ucrt-x86_64-lldb
+
+      - name: Install clang (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang lld gdb
+
+      - name: Install LLVM (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
 
       - name: Restore cached spec-lang toolchain
         id: cache-toolchain
@@ -159,28 +159,60 @@ jobs:
           ext="${{ matrix.bin_ext }}"
           "../spec-lang/bin/specbuild${ext}" -c spec-lang-spectate.json --installer
 
-      - name: Package artifacts (tar.gz)
+      - name: Stage binaries and package archives (tar.gz)
         if: matrix.archive_ext == 'tar.gz'
         working-directory: spec-lang-spectate
         run: |
           mkdir -p dist
           tag="${GITHUB_REF_NAME:-dev}"
-          tar -czf "dist/spectate-${tag}-${{ matrix.name }}.tar.gz" -C bin spectate
+
+          # Standalone binary + archive
+          cp -p bin/spectate "dist/spectate-${tag}-${{ matrix.name }}"
+          if [ -d "bin/spectate.app" ]; then
+            tar -czf "dist/spectate-${tag}-${{ matrix.name }}.tar.gz" -C bin spectate.app
+          else
+            tar -czf "dist/spectate-${tag}-${{ matrix.name }}.tar.gz" -C bin spectate
+          fi
+
+          # Installer binary + archive
           if [ -d "bin/spectate-installer.app" ]; then
+            inst_bin=""
+            for f in bin/spectate-installer.app/Contents/MacOS/*; do
+              if [ -f "$f" ]; then
+                inst_bin="$f"
+                break
+              fi
+            done
+            if [ -z "$inst_bin" ]; then
+              echo "error: installer executable not found inside bin/spectate-installer.app/Contents/MacOS" >&2
+              exit 1
+            fi
+            cp -p "$inst_bin" "dist/spectate-installer-${tag}-${{ matrix.name }}"
             tar -czf "dist/spectate-installer-${tag}-${{ matrix.name }}.tar.gz" -C bin spectate-installer.app
           else
+            cp -p bin/spectate-installer "dist/spectate-installer-${tag}-${{ matrix.name }}"
             tar -czf "dist/spectate-installer-${tag}-${{ matrix.name }}.tar.gz" -C bin spectate-installer
           fi
 
-      - name: Package artifacts (zip)
+          ls -lh dist/
+
+      - name: Stage binaries and package archives (zip)
         if: matrix.archive_ext == 'zip'
         shell: pwsh
         working-directory: spec-lang-spectate
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "dev" }
+
+          # Standalone binary + archive
+          Copy-Item -Path "bin/spectate.exe" -Destination "dist/spectate-$tag-${{ matrix.name }}.exe" -Force
           Compress-Archive -Path "bin/spectate.exe" -DestinationPath "dist/spectate-$tag-${{ matrix.name }}.zip" -Force
+
+          # Installer binary + archive
+          Copy-Item -Path "bin/spectate-installer.exe" -Destination "dist/spectate-installer-$tag-${{ matrix.name }}.exe" -Force
           Compress-Archive -Path "bin/spectate-installer.exe" -DestinationPath "dist/spectate-installer-$tag-${{ matrix.name }}.zip" -Force
+
+          Get-ChildItem dist | Format-Table Name, Length
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
