@@ -934,7 +934,7 @@ Class of SpecUnitTest is MainTest{
 		src:selectedTab: 4;
 		local String is json: JsonMapper():serialize(source: src);
 		local AppSettingsDoc is dst: ();
-		JsonMapper():deserializeInto(text: json, target: dst, options: JsonMapOptions(strict: false));
+		JsonMapper():deserializeInto(text: json, target: dst, options: JsonMapOptions(strict: false)) as Void;
 		Assert:areEqualString('dark', dst:theme);
 		Assert:areEqualInt(500, dst:refreshRateMs);
 		Assert:areEqualInt(60, dst:chartWindowSec);
