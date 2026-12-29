@@ -99,7 +99,8 @@ Class of IDiskCoordinator is DiskCoordinator{
 		}
 		if { end <= 0 || end == s:length() } then { return ''; }
 		local String is trimmed: s:substring(start: 0, end: end);
-		if { trimmed:length() > 1 && trimmed:byteAt(index: trimmed:length() - 1, default: 0) == 112 } then {
+		local Int is lastB: trimmed:byteAt(index: trimmed:length() - 1, default: 0);
+		if { trimmed:length() > 1 && (lastB == 112 || lastB == 115) } then {
 			if { isAsciiDigit(b: trimmed:byteAt(index: trimmed:length() - 2, default: 0)) } then {
 				return trimmed:substring(start: 0, end: trimmed:length() - 1);
 			}
@@ -107,11 +108,12 @@ Class of IDiskCoordinator is DiskCoordinator{
 		return trimmed;
 	}
 
-	local Function of String is matchIoDevice(String is partDev, [String: DiskIoRow] is ioByDev){
+	local Function of String is matchIoDevice(String is partDev, String is parentDisk, [String: DiskIoRow] is ioByDev){
 		local String is base: deviceBaseName(devPath: partDev);
 		if { ioByDev:has(key: base) } then { return base; }
 		local String is parent: stripTrailingDigits(s: base);
 		if { parent:length() > 0 && ioByDev:has(key: parent) } then { return parent; }
+		if { parentDisk:length() > 0 && ioByDev:has(key: parentDisk) } then { return parentDisk; }
 		return '';
 	}
 
@@ -301,7 +303,7 @@ Class of IDiskCoordinator is DiskCoordinator{
 		local Array of DiskPartition is parts: snap:partitions();
 		times parts:length() { (Int is i)
 			local DiskPartition is p: parts:get(index: i);
-			local String is devKey: matchIoDevice(partDev: p:device, ioByDev: ioRowsByDev);
+			local String is devKey: matchIoDevice(partDev: p:device, parentDisk: p:parentDisk, ioByDev: ioRowsByDev);
 			local Boolean is hasMatch: devKey:length() > 0;
 			if { hasMatch } then { matchedDevs:set(key: devKey, value: true); }
 			local DiskIoRow is io: if { hasMatch } then { ioRowsByDev:get(key: devKey, default: emptyIo) } else { emptyIo };
