@@ -6,10 +6,23 @@ Class is ViewChrome{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'stitch', Tooltip],
+		['base', 'signal', TextEmitter],
+		['base', 'stitch', [Label, Tooltip]],
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, ZStack]]
+		['base', 'suit', 'layout', [Align, Node, Row, ZStack]]
 	];
+
+	## Builds a compact bold muted key label beside a reactive value emitter.
+	held Function of Node is infoPair(String is keyLabel, TextEmitter is valEmitter, Float is sizeMultiplier: 1.0){
+		return Row(
+			gapPt: 6.0,
+			crossAlign: Align:CENTER,
+			children: Array([
+				Label(text: keyLabel, bold: true, muted: true, sizeMultiplier: sizeMultiplier) as Node,
+				Label(text: valEmitter, sizeMultiplier: sizeMultiplier) as Node
+			])
+		);
+	}
 
 	## Attaches a global [Tooltip] overlay targeting [root] and returns the stacked [Node].
 	##

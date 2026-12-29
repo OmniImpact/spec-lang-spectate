@@ -88,6 +88,10 @@ Class is MonitorLabels{
 	held String is NETWORK_INTERFACES: 'Network Interfaces';
 	## Disk Status unmatched block devices group box title.
 	held String is OTHER_DEVICES: 'Other Devices';
+	## Disk Status unmounted partitions group box title.
+	held String is UNMOUNTED_PARTITIONS: 'Unmounted Partitions';
+	## Network interface mini-monitor details group box title.
+	held String is INTERFACE_DETAILS: 'Interface Details';
 
 	# Key-value labels
 	## PID label.
@@ -134,12 +138,28 @@ Class is MonitorLabels{
 	held String is KEY_UPTIME: 'Uptime:';
 	## Key label for Load row.
 	held String is KEY_LOAD: 'Load:';
+	## Key label for interface link status.
+	held String is KEY_STATUS: 'Status:';
+	## Key label for interface link speed.
+	held String is KEY_SPEED: 'Speed:';
+	## Key label for interface MAC address.
+	held String is KEY_MAC: 'MAC:';
+	## Key label for interface IPv4 address.
+	held String is KEY_IPV4: 'IPv4:';
+	## Key label for interface IPv6 address.
+	held String is KEY_IPV6: 'IPv6:';
+	## Key label for interface cumulative byte totals.
+	held String is KEY_TOTALS: 'Totals:';
+	## Key label for interface packet counts.
+	held String is KEY_PACKETS: 'Packets:';
+	## Key label for interface error/drop counts.
+	held String is KEY_ERR_DROP: 'Err/Drop:';
 
 	# Tooltips
 	## Tooltip for toggling per-core bar chart.
 	held String is TIP_CORE_BARS: 'Toggle per-core bar chart';
-	## Tooltip for toggling CPU temperature gauge.
-	held String is TIP_CPU_TEMP: 'Toggle CPU temperature gauge';
+	## Tooltip for toggling CPU and GPU temperature/speed gauges.
+	held String is TIP_CPU_TEMP: 'Toggle temperature & speed gauges';
 	## Tooltip for toggling Swap usage gauge.
 	held String is TIP_SWAP: 'Toggle Swap usage gauge';
 	## Tooltip for chart history input.
@@ -164,6 +184,8 @@ Class is MonitorLabels{
 	held String is TIP_ABOUT: 'About Spectate System Monitor';
 	## Tooltip for refresh rate dropdown.
 	held String is TIP_REFRESH_RATE: 'Monitor refresh rate';
+	## Tooltip for clickable network interface link.
+	held String is TIP_IFACE_OPEN: 'Open interface monitor';
 
 	# Controls, actions & status labels
 	## Pause action button label.

@@ -43,12 +43,12 @@ Class is MonitorIcons{
 	held String is OPACITY: 'resources/icons/opacity.svg';
 	local held Bundle is bundle: ();
 
-	## Returns the SVG source for process [action].
+	## Returns the bundled resource path for process [action].
 	##
-	## @param action: Process control action to resolve an icon for.
-	## @return: Raw SVG markup string, or empty string if missing.
-	held Function of String is forProcessAction(ProcessAction is action){
-		local String is path: match(on: action, when: [
+	## @param action: Process control action to resolve an icon path for.
+	## @return: Relative SVG resource path.
+	held Function of String is pathForProcessAction(ProcessAction is action){
+		return match(on: action, when: [
 			ProcessAction:PAUSE:     { MonitorIcons:PAUSE },
 			ProcessAction:RESUME:    { MonitorIcons:RESUME },
 			ProcessAction:TERMINATE: { MonitorIcons:STOP },
@@ -56,7 +56,14 @@ Class is MonitorIcons{
 			ProcessAction:HANGUP:    { MonitorIcons:RELOAD },
 			ProcessAction:KILL:      { MonitorIcons:KILL }
 		]);
-		return MonitorIcons:load(path: path);
+	}
+
+	## Returns the SVG source for process [action].
+	##
+	## @param action: Process control action to resolve an icon for.
+	## @return: Raw SVG markup string, or empty string if missing.
+	held Function of String is forProcessAction(ProcessAction is action){
+		return MonitorIcons:load(path: MonitorIcons:pathForProcessAction(action: action));
 	}
 
 	## Loads SVG source at [path] from the bundle, falling back to the filesystem.

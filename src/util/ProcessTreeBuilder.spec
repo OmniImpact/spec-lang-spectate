@@ -116,21 +116,9 @@ Class is ProcessTreeBuilder{
 		return descByPid;
 	}
 
-	## Builds immutable root [ProcessTreeRow]s with parent/child links and descendant badges.
-	held Function of [ProcessTreeRow] is build(
-		Array of ProcessInfo is procs,
-		[String: Boolean] is collapsedIds: (),
-		[String: Boolean] is inspectableByPid: ()
-	){
-		local [Int: ProcessInfo] is byPid: ();
+	## Builds a PPID -> direct-children map for all valid parent links present in [byPid].
+	held Function of [Int: Array of Int] is buildChildrenMap(Array of ProcessInfo is procs, [Int: ProcessInfo] is byPid){
 		local [Int: Array of Int] is childrenByPpid: ();
-		local [Int] is allPids: [];
-		times procs:length() { (Int is i)
-			local ProcessInfo is p: procs:get(index: i);
-			byPid:set(key: p:pid, value: p);
-			allPids:push(item: p:pid);
-		}
-		local [Int] is rootPids: [];
 		times procs:length() { (Int is i)
 			local ProcessInfo is p: procs:get(index: i);
 			if { p:ppid > 0 && p:ppid != p:pid && byPid:has(key: p:ppid) } then {
@@ -138,7 +126,29 @@ Class is ProcessTreeBuilder{
 					childrenByPpid:set(key: p:ppid, value: Array());
 				}
 				childrenByPpid:get(key: p:ppid, default: Array()):add(item: p:pid);
-			} else {
+			}
+		}
+		return childrenByPpid;
+	}
+
+	## Builds immutable root [ProcessTreeRow]s with parent/child links and descendant badges.
+	held Function of [ProcessTreeRow] is build(
+		Array of ProcessInfo is procs,
+		[String: Boolean] is collapsedIds: (),
+		[String: Boolean] is inspectableByPid: ()
+	){
+		local [Int: ProcessInfo] is byPid: ();
+		local [Int] is allPids: [];
+		times procs:length() { (Int is i)
+			local ProcessInfo is p: procs:get(index: i);
+			byPid:set(key: p:pid, value: p);
+			allPids:push(item: p:pid);
+		}
+		local [Int: Array of Int] is childrenByPpid: ProcessTreeBuilder:buildChildrenMap(procs: procs, byPid: byPid);
+		local [Int] is rootPids: [];
+		times procs:length() { (Int is i)
+			local ProcessInfo is p: procs:get(index: i);
+			if { !(p:ppid > 0 && p:ppid != p:pid && byPid:has(key: p:ppid)) } then {
 				rootPids:push(item: p:pid);
 			}
 		}

@@ -51,6 +51,7 @@ jobs:
 
       - name: Read pinned spec-lang commit
         id: pin
+        shell: bash
         working-directory: spec-lang-spectate
         run: |
           sha="$(sed -n 's/.*"specLangCommit":[[:space:]]*"\([^"]*\)".*/\1/p' spec-lang-spectate.json | head -n 1)"

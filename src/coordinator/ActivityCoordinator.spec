@@ -37,12 +37,16 @@ Class of IActivityCoordinator, IRefreshListener is ActivityCoordinator{
 	replace FloatEmitter is cpuTempC: (initial: 0.0);
 	replace TextEmitter is cpuTempLabel: (initial: '--.-°C');
 	replace TextEmitter is cpuFreqLabel: (initial: MonitorLabels:TEMPERATURE);
+	replace FloatEmitter is gpuTempC: (initial: 0.0);
+	replace TextEmitter is gpuTempLabel: (initial: '--.-°C');
+	replace TextEmitter is gpuFreqLabel: (initial: MonitorLabels:TEMPERATURE);
 	replace BoolEmitter is showSwap: (initial: false);
 	replace FloatEmitter is swapUsedPct: (initial: 0.0);
 	replace TextEmitter is swapUsedLabel: (initial: '0.0 GB');
 	replace TextEmitter is swapTotalLabel: (initial: '0 GB');
 	local Boolean is tempUnitF: false;
 	local Float is lastTempC: -1.0;
+	local Float is lastGpuTempC: -1.0;
 	replace ListEmitter of ChartSeriesData is cpuSeries: ();
 	replace ListEmitter of Float is cpuCoreBars: ();
 	replace ListEmitter of ChartSeriesData is memorySeries: ();
@@ -54,6 +58,7 @@ Class of IActivityCoordinator, IRefreshListener is ActivityCoordinator{
 	replace TextEmitter is cpuSummary: (initial: '');
 	replace TextEmitter is cpuTitle: (initial: MonitorLabels:CPU_USAGE);
 	replace TextEmitter is memoryTitle: (initial: MonitorLabels:MEMORY);
+	replace TextEmitter is gpuTitle: (initial: MonitorLabels:GPU);
 	replace TextEmitter is gpuUsageTitle: (initial: MonitorLabels:GPU_USAGE);
 	replace TextEmitter is gpuMemoryTitle: (initial: MonitorLabels:GPU_MEMORY);
 
@@ -102,7 +107,7 @@ Class of IActivityCoordinator, IRefreshListener is ActivityCoordinator{
 		showSwap:emit(value: settingsStore:loadShowSwap());
 		if { hardwareInfo:osName:length() > 0 } then { cpuSummary:emit(value: hardwareInfo:osName); }
 		if { hardwareInfo:gpuModel:length() > 0 } then {
-			gpuUsageTitle:emit(value: "{{MonitorLabels:GPU_USAGE}} · {{hardwareInfo:gpuModel}}");
+			gpuTitle:emit(value: hardwareInfo:gpuModel);
 		}
 		applySnapshot(snap: coreCpuProvider:sample());
 		applyMemorySnapshot(snap: memoryProvider:sample());
@@ -261,11 +266,15 @@ Class of IActivityCoordinator, IRefreshListener is ActivityCoordinator{
 		publishMemoryCharts();
 	}
 
-	## Updates GPU utilization and VRAM rolling histories from [snap].
+	## Updates GPU utilization, VRAM, temperature, and clock rolling histories from [snap].
 	Function is applyGpuSnapshot(GpuStats is snap){
 		if { !snap:present } then {
 			gpuPresent: false;
 			gpuHasVram: false;
+			lastGpuTempC: -1.0;
+			if { gpuTempC:current() != 0.0 } then { gpuTempC:emit(value: 0.0); }
+			emitTempLabel(tempC: lastGpuTempC, target: gpuTempLabel);
+			if { gpuFreqLabel:current() != MonitorLabels:TEMPERATURE } then { gpuFreqLabel:emit(value: MonitorLabels:TEMPERATURE); }
 			publishGpuCharts();
 			return;
 		}
@@ -291,16 +300,22 @@ Class of IActivityCoordinator, IRefreshListener is ActivityCoordinator{
 		} else {
 			gpuHasVram: false;
 		}
+		lastGpuTempC: snap:tempC;
+		local Float is gTempGauge: if({ snap:tempC < 0.0 }, { 0.0 }, { snap:tempC });
+		if { gpuTempC:current() != gTempGauge } then { gpuTempC:emit(value: gTempGauge); }
+		emitTempLabel(tempC: lastGpuTempC, target: gpuTempLabel);
+		local String is gFreqLbl: FormatUtil:formatFreqGhz(mhz: snap:clockMhz, fallback: MonitorLabels:TEMPERATURE);
+		if { gpuFreqLabel:current() != gFreqLbl } then { gpuFreqLabel:emit(value: gFreqLbl); }
 		publishGpuCharts();
 	}
 
-	local Function is emitTempLabel(){
-		local String is lbl: if { lastTempC < 0.0 } then {
+	local Function is emitTempLabel(Float is tempC, TextEmitter is target){
+		local String is lbl: if { tempC < 0.0 } then {
 			if({ tempUnitF }, { '--.-°F' }, { '--.-°C' })
 		} else {
-			FormatUtil:formatTemp(tempC: lastTempC, useFahrenheit: tempUnitF)
+			FormatUtil:formatTemp(tempC: tempC, useFahrenheit: tempUnitF)
 		};
-		if { cpuTempLabel:current() != lbl } then { cpuTempLabel:emit(value: lbl); }
+		if { target:current() != lbl } then { target:emit(value: lbl); }
 	}
 
 	## Updates the CPU package temperature gauge from [tempC].
@@ -308,7 +323,7 @@ Class of IActivityCoordinator, IRefreshListener is ActivityCoordinator{
 		lastTempC: tempC;
 		local Float is gaugeC: if({ tempC < 0.0 }, { 0.0 }, { tempC });
 		if { cpuTempC:current() != gaugeC } then { cpuTempC:emit(value: gaugeC); }
-		emitTempLabel();
+		emitTempLabel(tempC: lastTempC, target: cpuTempLabel);
 	}
 
 	## Updates the temperature gauge bottom label with formatted CPU frequency ([mhz]).
@@ -361,7 +376,8 @@ Class of IActivityCoordinator, IRefreshListener is ActivityCoordinator{
 	replace Function is toggleTempUnit(){
 		tempUnitF: !tempUnitF;
 		settingsStore:saveTempUnitF(useF: tempUnitF);
-		emitTempLabel();
+		emitTempLabel(tempC: lastTempC, target: cpuTempLabel);
+		emitTempLabel(tempC: lastGpuTempC, target: gpuTempLabel);
 	}
 
 	replace Function is toggleSwap(){

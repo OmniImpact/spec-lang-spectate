@@ -210,6 +210,7 @@ Class is Main{
 			initialRateMs: initialRateMs
 		);
 		winAdapter:setOnClosed(handler: miniMgr:unregister);
+		sysNetCoord:setNavigator(nav: miniMgr);
 		shell:addRefreshListener(listener: actCoord);
 		shell:addRefreshListener(listener: sysNetCoord);
 		shell:addRefreshListener(listener: miniMgr);

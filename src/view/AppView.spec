@@ -74,7 +74,7 @@ Class of SuitView is AppView{
 				ProcessTreeView:build(proc: proc, procUi: procUi),
 				ProcessGridView:build(proc: proc, procUi: procUi),
 				ActivityMonitorView:build(activity: activity, charts: charts),
-				DiskStatusView:build(disk: disk),
+				DiskStatusView:build(disk: disk, charts: charts),
 				SystemNetworkView:build(sysNet: sysNet, charts: charts)
 			])
 		);

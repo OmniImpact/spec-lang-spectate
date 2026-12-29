@@ -7,9 +7,10 @@ Class of IMiniMonitorWindowPort is MiniMonitorWindowAdapter{
 
 	merge [[String]] is using: [
 		['base', 'suit', [SuitApp, SuitSecondaryWindow]],
+		['base', 'suit', 'layout', Node],
 		['specLangSpectate', 'adapter', ChartUiAdapter],
-		['specLangSpectate', 'coordinator', 'interfaces', [IMiniMonitorCoordinator, IMiniMonitorWindowPort]],
-		['specLangSpectate', 'view', MiniMonitorView]
+		['specLangSpectate', 'coordinator', 'interfaces', [IMiniMonitorCoordinator, IMiniMonitorWindowPort, INetMiniMonitorCoordinator]],
+		['specLangSpectate', 'view', [MiniMonitorView, NetMiniMonitorView]]
 	];
 
 	local SuitApp is app;
@@ -35,16 +36,14 @@ Class of IMiniMonitorWindowPort is MiniMonitorWindowAdapter{
 		}
 	}
 
-	## Opens a new native secondary window for [mini] under registry [key].
-	replace Function is openWindow(IMiniMonitorCoordinator is mini, String is key){
-		local ChartUiAdapter is charts: ();
+	local Function is openNativeWindow(String is key, String is title, Int is width, Int is height, Node is root, ChartUiAdapter is charts){
 		local Function(String) is closedCb: onClosed;
 		local SuitSecondaryWindow is sec: app:openSecondaryWindow(
-			title: mini:windowTitle(),
-			width: 440,
-			height: 290,
+			title: title,
+			width: width,
+			height: height,
 			decorated: true,
-			root: MiniMonitorView:build(mini: mini, charts: charts),
+			root: root,
 			onCloseRequest: local Function of Boolean(){
 				windows:remove(key: key);
 				releaseAdapter(key: key);
@@ -54,6 +53,24 @@ Class of IMiniMonitorWindowPort is MiniMonitorWindowAdapter{
 		);
 		chartAdapters:set(key: key, value: charts);
 		windows:set(key: key, value: sec);
+	}
+
+	## Opens a new native secondary window for [mini] under registry [key].
+	replace Function is openWindow(IMiniMonitorCoordinator is mini, String is key){
+		local ChartUiAdapter is charts: ();
+		openNativeWindow(
+			key: key, title: mini:windowTitle(), width: 440, height: 290,
+			root: MiniMonitorView:build(mini: mini, charts: charts), charts: charts
+		);
+	}
+
+	## Opens a new native secondary window for network interface [mini] under registry [key].
+	replace Function is openNetWindow(INetMiniMonitorCoordinator is mini, String is key){
+		local ChartUiAdapter is charts: ();
+		openNativeWindow(
+			key: key, title: mini:windowTitle(), width: 400, height: 240,
+			root: NetMiniMonitorView:build(mini: mini, charts: charts), charts: charts
+		);
 	}
 
 	## Applies borderless always-on-top move-lock state for [key].

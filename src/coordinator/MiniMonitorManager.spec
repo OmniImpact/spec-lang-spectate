@@ -2,16 +2,18 @@
 #! Unit-testable coordinator managing open mini-monitor windows, sampling keys, and refresh fan-out.
 
 ## Coordinates mini-monitor lifecycle, snapshot routing, and thread-safe key tracking.
-Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
+Class of IProcessNavigator, INetInterfaceNavigator, IRefreshListener is MiniMonitorManager{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'sys', SpinLock],
-		['specLangSpectate', 'coordinator', [ActivityCoordinator, MiniMonitorCoordinator, SystemNetworkCoordinator]],
+		['base', 'struct', Array],
+		['base', 'sys', [NetInterfaceStats, SpinLock]],
+		['specLangSpectate', 'coordinator', [ActivityCoordinator, MiniMonitorCoordinator, NetMiniMonitorCoordinator, SystemNetworkCoordinator]],
 		['specLangSpectate', 'coordinator', 'interfaces', [
-			IActivitySettingsStore, IClock, IIconProvider, IMiniMonitorWindowPort, IProcessNavigator, IProcessProvider, IRefreshListener
+			IActivitySettingsStore, IClock, IIconProvider, IMiniMonitorWindowPort,
+			INetInterfaceNavigator, IProcessNavigator, IProcessProvider, IRefreshListener
 		]],
-		['specLangSpectate', 'model', [ProcessDetailSnapshot]],
+		['specLangSpectate', 'model', [NetworkSnapshot, ProcessDetailSnapshot]],
 		['specLangSpectate', 'util', FormatUtil]
 	];
 
@@ -23,10 +25,12 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 	local ActivityCoordinator is actCoord;
 	local SystemNetworkCoordinator is sysNetCoord;
 	local [String: MiniMonitorCoordinator] is coords: ();
+	local [String: NetMiniMonitorCoordinator] is netCoords: ();
 	local SpinLock is keysLock: ();
 	local [String] is openKeys: [];
 	local Int is currentRateMs: 1000;
 	local MiniMonitorCoordinator is fallbackCoord;
+	local NetMiniMonitorCoordinator is fallbackNetCoord;
 
 	## Initializes [MiniMonitorManager] with injected ports.
 	replace Function is init(
@@ -48,6 +52,7 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 		:sysNetCoord: sysNetCoord;
 		currentRateMs: if({ initialRateMs > 0 }, { initialRateMs }, { 1000 });
 		fallbackCoord: (pid: 0, name: '', provider: procProvider, clock: clock, icons: icons, windowPort: windowPort);
+		fallbackNetCoord: (ifaceName: '', icons: icons, windowPort: windowPort);
 	}
 
 	local held Function of String is keyFor(Int is pid, Boolean is asGroup){
@@ -95,9 +100,34 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 		openFor(pid: pid, name: name, user: user, group: group, ppid: ppid, asGroup: true);
 	}
 
+	replace Function is openInterfaceMonitor(String is name){
+		if { name:length() == 0 } then { return; }
+		local String is key: "n:{{name}}";
+		if { netCoords:has(key: key) } then { return; }
+		local NetMiniMonitorCoordinator is mc: (
+			windowKey: key,
+			ifaceName: name,
+			icons: icons,
+			windowPort: windowPort,
+			windowSec: settingsStore:loadChartWindowSec(),
+			refreshMs: currentRateMs
+		);
+		local NetworkSnapshot is latest: sysNetCoord:latestSnapshot();
+		local Array of NetInterfaceStats is ifaces: latest:interfaces();
+		times ifaces:length() { (Int is i)
+			local NetInterfaceStats is st: ifaces:get(index: i);
+			if { st:name == name } then {
+				mc:applyStats(st: st, sampledAtMs: latest:sampledAtMs());
+			}
+		}
+		netCoords:set(key: key, value: mc);
+		windowPort:openNetWindow(mini: mc, key: key);
+	}
+
 	## Removes [key] from the active mini-monitor registry and thread-safe sampling list.
 	Function is unregister(String is key){
 		coords:remove(key: key);
+		netCoords:remove(key: key);
 		keysLock:lock();
 		local [String] is nextKeys: [];
 		times openKeys:length() { (Int is i)
@@ -112,12 +142,22 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 	replace Function is onRefreshMsChanged(Int is ms){
 		if { ms <= 0 } then { return; }
 		currentRateMs: ms;
-		if { coords:isEmpty() } then { return; }
-		local [String] is ks: coords:keys();
-		times ks:length() { (Int is i)
-			local String is k: ks:get(index: i, default: '');
-			if { coords:has(key: k) } then {
-				coords:get(key: k, default: fallbackCoord):setRefreshMs(ms: ms);
+		if { !coords:isEmpty() } then {
+			local [String] is ks: coords:keys();
+			times ks:length() { (Int is i)
+				local String is k: ks:get(index: i, default: '');
+				if { coords:has(key: k) } then {
+					coords:get(key: k, default: fallbackCoord):setRefreshMs(ms: ms);
+				}
+			}
+		}
+		if { !netCoords:isEmpty() } then {
+			local [String] is nks: netCoords:keys();
+			times nks:length() { (Int is i)
+				local String is nk: nks:get(index: i, default: '');
+				if { netCoords:has(key: nk) } then {
+					netCoords:get(key: nk, default: fallbackNetCoord):setRefreshMs(ms: ms);
+				}
 			}
 		}
 	}
@@ -148,25 +188,37 @@ Class of IProcessNavigator, IRefreshListener is MiniMonitorManager{
 
 	## Applies a batch of mini-monitor snapshots and syncs system fallback series on the UI thread.
 	Function is applySnapshots([ProcessDetailSnapshot] is snaps){
-		if { coords:isEmpty() } then { return; }
-		local [String] is ks: coords:keys();
-		times snaps:length() { (Int is i)
-			local ProcessDetailSnapshot is ds: snaps:get(index: i);
-			local String is key: MiniMonitorManager:keyFor(pid: ds:pid(), asGroup: ds:isGroup());
-			if { coords:has(key: key) } then {
-				coords:get(key: key, default: fallbackCoord):applySnapshot(snap: ds);
+		if { !coords:isEmpty() } then {
+			local [String] is ks: coords:keys();
+			times snaps:length() { (Int is i)
+				local ProcessDetailSnapshot is ds: snaps:get(index: i);
+				local String is key: MiniMonitorManager:keyFor(pid: ds:pid(), asGroup: ds:isGroup());
+				if { coords:has(key: key) } then {
+					coords:get(key: key, default: fallbackCoord):applySnapshot(snap: ds);
+				}
+			}
+			times ks:length() { (Int is j)
+				local String is k: ks:get(index: j, default: '');
+				if { coords:has(key: k) } then {
+					coords:get(key: k, default: fallbackCoord):updateSystemSeries(
+						gpuUsage: actCoord:gpuUsageSeries:current(),
+						gpuMem: actCoord:gpuMemorySeries:current(),
+						gpuMemMax: actCoord:gpuMemoryMaxGb:current(),
+						net: sysNetCoord:networkSeries:current(),
+						netMax: sysNetCoord:networkMaxMb:current()
+					);
+				}
 			}
 		}
-		times ks:length() { (Int is j)
-			local String is k: ks:get(index: j, default: '');
-			if { coords:has(key: k) } then {
-				coords:get(key: k, default: fallbackCoord):updateSystemSeries(
-					gpuUsage: actCoord:gpuUsageSeries:current(),
-					gpuMem: actCoord:gpuMemorySeries:current(),
-					gpuMemMax: actCoord:gpuMemoryMaxGb:current(),
-					net: sysNetCoord:networkSeries:current(),
-					netMax: sysNetCoord:networkMaxMb:current()
-				);
+		if { !netCoords:isEmpty() } then {
+			local NetworkSnapshot is latestNet: sysNetCoord:latestSnapshot();
+			local Array of NetInterfaceStats is ifaces: latestNet:interfaces();
+			times ifaces:length() { (Int is i)
+				local NetInterfaceStats is st: ifaces:get(index: i);
+				local String is key: "n:{{st:name}}";
+				if { netCoords:has(key: key) } then {
+					netCoords:get(key: key, default: fallbackNetCoord):applyStats(st: st, sampledAtMs: latestNet:sampledAtMs());
+				}
 			}
 		}
 	}

@@ -7,6 +7,7 @@ Interface is IProcessCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]],
+		['specLangSpectate', 'coordinator', 'interfaces', IProcessActionCapabilities],
 		['specLangSpectate', 'model', [NoticeKind, ProcessGridRow, ProcessTreeRow]]
 	];
 
@@ -28,41 +29,11 @@ Interface is IProcessCoordinator{
 	## Emits the current as-you-type search query.
 	TextEmitter is searchQuery;
 
-	## Returns `true` if the host OS supports pausing processes.
-	Function of Boolean is canPause();
+	## Emits `true` to focus the process search input box.
+	BoolEmitter is searchFocused;
 
-	## Returns `true` if the host OS supports resuming processes.
-	Function of Boolean is canResume();
-
-	## Returns `true` if the host OS supports interrupting processes.
-	Function of Boolean is canInterrupt();
-
-	## Returns `true` if the host OS supports reloading processes (SIGHUP).
-	Function of Boolean is canReload();
-
-	## Returns `true` if the host OS supports graceful termination.
-	Function of Boolean is canTerminate();
-
-	## Returns `true` if the host OS supports force-killing processes.
-	Function of Boolean is canKill();
-
-	## Returns the pre-loaded SVG markup for the Pause action icon.
-	Function of String is pauseIcon();
-
-	## Returns the pre-loaded SVG markup for the Resume action icon.
-	Function of String is resumeIcon();
-
-	## Returns the pre-loaded SVG markup for the Interrupt action icon.
-	Function of String is interruptIcon();
-
-	## Returns the pre-loaded SVG markup for the Reload action icon.
-	Function of String is reloadIcon();
-
-	## Returns the pre-loaded SVG markup for the Terminate action icon.
-	Function of String is terminateIcon();
-
-	## Returns the pre-loaded SVG markup for the Kill action icon.
-	Function of String is killIcon();
+	## Returns OS action capability flags and SVG icon accessors.
+	Function of IProcessActionCapabilities is actions();
 
 	## Emits whether the confirmation overlay is visible.
 	BoolEmitter is confirmVisible;
@@ -87,6 +58,9 @@ Interface is IProcessCoordinator{
 
 	## Updates the as-you-type search query to [query].
 	Function is onSearchQueryChange(String is query);
+
+	## Requests keyboard focus on the process search input box.
+	Function is focusSearch();
 
 	## Tracks expanded/collapsed state when node [id] is toggled in the Process Tree.
 	Function is onTreeNodeToggle(String is id, Boolean is expanded);

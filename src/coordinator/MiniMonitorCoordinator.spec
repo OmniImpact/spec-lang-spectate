@@ -9,10 +9,10 @@ Class of IMiniMonitorCoordinator, IRefreshListener is MiniMonitorCoordinator{
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', Array],
 		['base', 'sys', [ProcessAction, ProcessInfo]],
-		['specLangSpectate', 'coordinator', [ProcessActionCapabilities]],
-		['specLangSpectate', 'coordinator', 'interfaces', [IClock, IIconProvider, IMiniMonitorCoordinator, IMiniMonitorWindowPort, IProcessProvider, IRefreshListener]],
+		['specLangSpectate', 'coordinator', [MiniWindowControls, ProcessActionCapabilities]],
+		['specLangSpectate', 'coordinator', 'interfaces', [IClock, IIconProvider, IMiniMonitorCoordinator, IMiniMonitorWindowPort, IProcessActionCapabilities, IProcessProvider, IRefreshListener]],
 		['specLangSpectate', 'model', [ChartSeriesData, ChartSeriesRole, MiniProcessCardRow, ProcessDetailSnapshot]],
-		['specLangSpectate', 'util', [FormatUtil, MetricMath, MonitorIcons, MonitorLabels, ProcessTreeBuilder]]
+		['specLangSpectate', 'util', [FormatUtil, MetricMath, MonitorLabels, ProcessTreeBuilder]]
 	];
 
 	local String is windowKey: '';
@@ -22,13 +22,12 @@ Class of IMiniMonitorCoordinator, IRefreshListener is MiniMonitorCoordinator{
 	local Boolean is includeChildren: false;
 	local Int is descendantCount: 0;
 	local IProcessProvider is provider;
-	local IIconProvider is icons;
 	local IMiniMonitorWindowPort is windowPort;
+	local MiniWindowControls is winCtrl;
 	local ProcessActionCapabilities is caps;
 	local Int is coreCount: 1;
 	local Int is windowSec: 30;
 	local Int is refreshMs: 1000;
-	local Boolean is pinnedState: false;
 	local Boolean is hasPerPidGpu: false;
 	local Boolean is hasIoState: false;
 
@@ -53,7 +52,9 @@ Class of IMiniMonitorCoordinator, IRefreshListener is MiniMonitorCoordinator{
 	replace ListEmitter of MiniProcessCardRow is detailCards: ();
 
 	local ProcessDetailSnapshot is lastSnap: ();
-	local String is lastCardsSig: '';
+	local [Int: MiniProcessCardRow] is cardByPid: ();
+	local [Int] is lastCardOrder: [];
+	local MiniProcessCardRow is emptyCard: ();
 	local Array of Float is cpuHist: Array();
 	local Array of Float is memHist: Array();
 	local Array of Float is gpuHist: Array();
@@ -84,12 +85,14 @@ Class of IMiniMonitorCoordinator, IRefreshListener is MiniMonitorCoordinator{
 		Boolean is includeChildren: false
 	){
 		:windowKey: if({ windowKey:length() > 0 }, { windowKey }, { if({ includeChildren }, { "g:{{pid}}" }, { "p:{{pid}}" }) });
+		winCtrl: (windowKey: :windowKey, icons: icons, windowPort: windowPort);
+		opacityOpen: winCtrl:opacityOpen;
+		opacityPct: winCtrl:opacityPct;
 		targetPid: pid;
 		selectedCardPid: pid;
 		targetName: name;
 		:includeChildren: includeChildren;
 		:provider: provider;
-		:icons: icons;
 		:windowPort: windowPort;
 		caps: (provider: provider, icons: icons);
 		local Int is detectedCores: provider:threadCount();
@@ -317,19 +320,44 @@ Class of IMiniMonitorCoordinator, IRefreshListener is MiniMonitorCoordinator{
 	}
 
 	local Function is emitDetailCards(ProcessDetailSnapshot is snap){
-		local [MiniProcessCardRow] is cards: [buildCardRow(p: snap)];
+		local [MiniProcessCardRow] is cards: [];
+		local [Int: MiniProcessCardRow] is nextCardByPid: ();
+		local [Int] is nextOrder: [];
+		local [ProcessDetailSnapshot] is allSnaps: [snap];
 		local [ProcessDetailSnapshot] is kids: snap:children();
 		times kids:length() { (Int is i)
-			cards:push(item: buildCardRow(p: kids:get(index: i)));
+			allSnaps:push(item: kids:get(index: i));
 		}
-		local Array of String is sigParts: Array();
-		times cards:length() { (Int is j)
-			local MiniProcessCardRow is c: cards:get(index: j, default: MiniProcessCardRow());
-			sigParts:add(item: "{{c:pid()}}|{{c:selected()}}|{{c:title()}}|{{c:line1()}}|{{c:line2()}}|{{c:line3()}}");
+		times allSnaps:length() { (Int is i)
+			local ProcessDetailSnapshot is p: allSnaps:get(index: i);
+			local MiniProcessCardRow is fresh: buildCardRow(p: p);
+			local Int is pid: p:pid();
+			local MiniProcessCardRow is row: fresh;
+			if { cardByPid:has(key: pid) } then {
+				row: cardByPid:get(key: pid, default: emptyCard);
+				row:update(
+					selected: fresh:selected:current(),
+					title: fresh:title:current(),
+					line1: fresh:line1:current(),
+					line2: fresh:line2:current(),
+					line3: fresh:line3:current()
+				);
+			}
+			nextCardByPid:set(key: pid, value: row);
+			nextOrder:push(item: pid);
+			cards:push(item: row);
 		}
-		local String is sig: sigParts:join(separator: "\n");
-		if { sig != lastCardsSig } then {
-			lastCardsSig: sig;
+		local Boolean is orderChanged: nextOrder:length() != lastCardOrder:length();
+		if { !orderChanged } then {
+			times nextOrder:length() { (Int is i)
+				if { nextOrder:get(index: i, default: 0) != lastCardOrder:get(index: i, default: 0) } then {
+					orderChanged: true;
+				}
+			}
+		}
+		cardByPid: nextCardByPid;
+		lastCardOrder: nextOrder;
+		if { orderChanged } then {
 			detailCards:emit(value: cards);
 		}
 	}
@@ -417,39 +445,17 @@ Class of IMiniMonitorCoordinator, IRefreshListener is MiniMonitorCoordinator{
 		return "{{targetName}} ({{targetPid}})";
 	}
 
-	replace Function of String is pinIcon(){ icons:icon(path: MonitorIcons:PIN) }
-	replace Function of String is opacityIcon(){ icons:icon(path: MonitorIcons:OPACITY) }
-	replace Function of Boolean is canPause(){ caps:canPause() }
-	replace Function of Boolean is canResume(){ caps:canResume() }
-	replace Function of Boolean is canInterrupt(){ caps:canInterrupt() }
-	replace Function of Boolean is canReload(){ caps:canReload() }
-	replace Function of Boolean is canTerminate(){ caps:canTerminate() }
-	replace Function of Boolean is canKill(){ caps:canKill() }
-	replace Function of String is pauseIcon(){ caps:pauseIcon() }
-	replace Function of String is resumeIcon(){ caps:resumeIcon() }
-	replace Function of String is interruptIcon(){ caps:interruptIcon() }
-	replace Function of String is reloadIcon(){ caps:reloadIcon() }
-	replace Function of String is terminateIcon(){ caps:terminateIcon() }
-	replace Function of String is killIcon(){ caps:killIcon() }
+	replace Function of String is pinIcon(){ winCtrl:pinIcon() }
+	replace Function of String is opacityIcon(){ winCtrl:opacityIcon() }
+	replace Function of IProcessActionCapabilities is actions(){ caps }
 
 	replace Function is onTabChange(Int is idx){
 		if { idx >= 0 && idx <= 1 } then { selectedTab:emit(value: idx); }
 	}
 
-	replace Function is togglePin(){
-		pinnedState: !pinnedState;
-		windowPort:setPinned(key: windowKey, pinned: pinnedState);
-	}
-
-	replace Function is toggleOpacityPopover(){ opacityOpen:emit(value: !opacityOpen:current()); }
-
-	replace Function is onOpacityChange(Float is pct){
-		local Float is clamped: pct;
-		if { clamped < 20.0 } then { clamped: 20.0; }
-		if { clamped > 100.0 } then { clamped: 100.0; }
-		opacityPct:emit(value: clamped);
-		windowPort:setOpacity(key: windowKey, percent: (clamped + 0.5) as Int);
-	}
+	replace Function is togglePin(){ winCtrl:togglePin(); }
+	replace Function is toggleOpacityPopover(){ winCtrl:toggleOpacityPopover(); }
+	replace Function is onOpacityChange(Float is pct){ winCtrl:onOpacityChange(pct: pct); }
 
 	## Selects the process card PID targeted by the Manage action bar.
 	Function is selectCardPid(Int is pid){

@@ -9,14 +9,14 @@ Class is MiniMonitorView{
 		['base', 'chart', [ChartSeries, IChartLayer]],
 		['base', 'chart', 'layer', 'graph', LineOverlapMode],
 		['base', 'signal', [FloatEmitter, ListEmitter, TextEmitter]],
-		['base', 'stitch', [Bar, Chart, GridLayer, GroupBox, Label, LineLayer, ListColumn, Panel, ScrollView, Slider, TabContainer, Clickable]],
+		['base', 'stitch', [Bar, Chart, GridLayer, GroupBox, Label, LineLayer, ListColumn, Panel, ScrollView, TabContainer, Clickable]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, Node, Padding, Row, ZStack]],
 		['specLangSpectate', 'adapter', ChartUiAdapter],
-		['specLangSpectate', 'coordinator', 'interfaces', IMiniMonitorCoordinator],
+		['specLangSpectate', 'coordinator', 'interfaces', [IMiniMonitorCoordinator, IProcessActionCapabilities]],
 		['specLangSpectate', 'model', MiniProcessCardRow],
 		['specLangSpectate', 'util', MonitorLabels],
-		['specLangSpectate', 'view', [IconButton, ViewChrome]]
+		['specLangSpectate', 'view', [IconButton, MiniMonitorChrome, ViewChrome]]
 	];
 
 	local held Function of Node is miniChart(
@@ -141,17 +141,17 @@ Class is MiniMonitorView{
 			compact: true,
 			expand: true,
 			alignStart: true,
-			selected: card:selected(),
+			selected: card:selected,
 			padXPt: 8.0,
 			padYPt: 5.0,
 			onClick: card:onSelect(),
 			child: Column(
 				gapPt: 2.0,
 				children: Array([
-					Label(text: card:title(), bold: true, sizeMultiplier: 0.90) as Node,
-					Label(text: card:line1(), sizeMultiplier: 0.85) as Node,
-					Label(text: card:line2(), sizeMultiplier: 0.85) as Node,
-					Label(text: card:line3(), sizeMultiplier: 0.82, muted: true, wrap: true) as Node
+					Label(text: card:title, bold: true, sizeMultiplier: 0.90) as Node,
+					Label(text: card:line1, sizeMultiplier: 0.85) as Node,
+					Label(text: card:line2, sizeMultiplier: 0.85) as Node,
+					Label(text: card:line3, sizeMultiplier: 0.82, muted: true, wrap: true) as Node
 				])
 			) as Node
 		);
@@ -169,14 +169,15 @@ Class is MiniMonitorView{
 			compact: true
 		);
 		local Node is framedScroll: Panel(paddingPt: 0.0, child: scroll);
+		local IProcessActionCapabilities is acts: mini:actions();
 		local Node is actions: Bar(
 			centerWidgets: Array([
-				IconButton:makeIconOnly(svg: mini:pauseIcon(), tooltip: MonitorLabels:PAUSE, visible: mini:canPause(), onClick: mini:pauseProcess),
-				IconButton:makeIconOnly(svg: mini:resumeIcon(), tooltip: MonitorLabels:RESUME, visible: mini:canResume(), onClick: mini:resumeProcess),
-				IconButton:makeIconOnly(svg: mini:interruptIcon(), tooltip: MonitorLabels:INTERRUPT, visible: mini:canInterrupt(), onClick: mini:interruptProcess),
-				IconButton:makeIconOnly(svg: mini:reloadIcon(), tooltip: MonitorLabels:RELOAD, visible: mini:canReload(), onClick: mini:reloadProcess),
-				IconButton:makeIconOnly(svg: mini:terminateIcon(), tooltip: MonitorLabels:TERMINATE, visible: mini:canTerminate(), onClick: mini:terminateProcess),
-				IconButton:makeIconOnly(svg: mini:killIcon(), tooltip: MonitorLabels:KILL, visible: mini:canKill(), onClick: mini:killProcess)
+				IconButton:makeIconOnly(svg: acts:pauseIcon(), tooltip: MonitorLabels:PAUSE, visible: acts:canPause(), onClick: mini:pauseProcess),
+				IconButton:makeIconOnly(svg: acts:resumeIcon(), tooltip: MonitorLabels:RESUME, visible: acts:canResume(), onClick: mini:resumeProcess),
+				IconButton:makeIconOnly(svg: acts:interruptIcon(), tooltip: MonitorLabels:INTERRUPT, visible: acts:canInterrupt(), onClick: mini:interruptProcess),
+				IconButton:makeIconOnly(svg: acts:reloadIcon(), tooltip: MonitorLabels:RELOAD, visible: acts:canReload(), onClick: mini:reloadProcess),
+				IconButton:makeIconOnly(svg: acts:terminateIcon(), tooltip: MonitorLabels:TERMINATE, visible: acts:canTerminate(), onClick: mini:terminateProcess),
+				IconButton:makeIconOnly(svg: acts:killIcon(), tooltip: MonitorLabels:KILL, visible: acts:canKill(), onClick: mini:killProcess)
 			]),
 			drawTopBorder: true,
 			drawBottomBorder: false
@@ -193,29 +194,6 @@ Class is MiniMonitorView{
 	## @param charts: Chart UI adapter owned by the secondary window lifecycle.
 	## @return: Root [Node] wrapped with a global tooltip overlay.
 	held Function of Node is build(IMiniMonitorCoordinator is mini, ChartUiAdapter is charts){
-		local Node is opacityBtn: IconButton:makeIconOnly(
-			svg: mini:opacityIcon(),
-			tooltip: MonitorLabels:TIP_OPACITY,
-			onClick: mini:toggleOpacityPopover
-		);
-		local Node is pinBtn: IconButton:makeIconOnly(
-			svg: mini:pinIcon(),
-			tooltip: MonitorLabels:TIP_PIN,
-			onClick: mini:togglePin
-		);
-		local Node is opacityPopover: Panel(
-			visible: mini:opacityOpen,
-			paddingPt: 6.0,
-			child: Slider(
-				minVal: 20.0,
-				maxVal: 100.0,
-				value: mini:opacityPct,
-				step: 1.0,
-				widthPt: 110.0,
-				tooltip: MonitorLabels:TIP_OPACITY_SLIDER,
-				onChange: mini:onOpacityChange
-			) as Node
-		);
 		local TabContainer is tabs: (
 			titlesEmitter: mini:tabTitles,
 			pages: Array([MiniMonitorView:statusTab(mini: mini, charts: charts), MiniMonitorView:manageTab(mini: mini)]),
@@ -227,16 +205,15 @@ Class is MiniMonitorView{
 			flexFlags: Array([true, false, false]),
 			children: Array([
 				Node(),
-				Padding(top: 3.0, child: opacityBtn) as Node,
-				Padding(right: 6.0, top: 3.0, child: pinBtn) as Node
+				Padding(top: 3.0, child: MiniMonitorChrome:opacityButton(svg: mini:opacityIcon(), onClick: mini:toggleOpacityPopover)) as Node,
+				Padding(right: 6.0, top: 3.0, child: MiniMonitorChrome:pinButton(svg: mini:pinIcon(), onClick: mini:togglePin)) as Node
 			])
 		);
-		local Node is popRow: Row(
-			flexFlags: Array([true, false]),
-			children: Array([
-				Node(),
-				Padding(right: 6.0, top: 2.0, child: opacityPopover) as Node
-			])
+		local Node is popRow: MiniMonitorChrome:opacityPopoverRow(
+			open: mini:opacityOpen,
+			value: mini:opacityPct,
+			onChange: mini:onOpacityChange,
+			topOffsetPt: 2.0
 		);
 		local Node is topRightPin: Column(
 			flexFlags: Array([false, false, true]),

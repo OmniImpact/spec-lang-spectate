@@ -6,46 +6,34 @@ Class is SystemNetworkView{
 	replace [String] is namespace: ['specLangSpectate', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'chart', [ChartColor, ChartLegend, ChartLegendItem, IChartLayer]],
-		['base', 'chart', 'layer', 'graph', LineOverlapMode],
-		['base', 'signal', TextEmitter],
-		['base', 'stitch', [Bar, Chart, GridLayer, GroupBox, Label, LineLayer, ListColumn, Panel, ScrollView]],
+		['base', 'fabric', StrokeStyle],
+		['base', 'stitch', [Bar, Clickable, GroupBox, Label, Line, ListColumn, ScrollView]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row]],
 		['specLangSpectate', 'adapter', ChartUiAdapter],
-		['specLangSpectate', 'coordinator', 'interfaces', ISystemNetworkCoordinator],
+		['specLangSpectate', 'coordinator', 'interfaces', [IChartWindowCoordinator, ISystemNetworkCoordinator]],
 		['specLangSpectate', 'model', NetInterfaceRow],
-		['specLangSpectate', 'util', MonitorLabels]
+		['specLangSpectate', 'util', MonitorLabels],
+		['specLangSpectate', 'view', [NetworkChartBox, ViewChrome, WindowControlChrome]]
 	];
-
-	local held Function of Node is infoPair(String is keyLabel, TextEmitter is valEmitter){
-		return Row(
-			gapPt: 6.0,
-			crossAlign: Align:CENTER,
-			children: Array([
-				Label(text: keyLabel, bold: true, muted: true) as Node,
-				Label(text: valEmitter) as Node
-			])
-		);
-	}
 
 	local held Function of Node is buildHostBox(ISystemNetworkCoordinator is sysNet){
 		local Node is leftCol: Column(
 			gapPt: 3.0,
 			children: Array([
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_HOST, valEmitter: sysNet:hostnameLabel),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_OS, valEmitter: sysNet:osLabel),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_KERNEL, valEmitter: sysNet:kernelLabel),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_ARCH, valEmitter: sysNet:archLabel)
+				ViewChrome:infoPair(keyLabel: MonitorLabels:KEY_HOST, valEmitter: sysNet:hostnameLabel),
+				ViewChrome:infoPair(keyLabel: MonitorLabels:KEY_OS, valEmitter: sysNet:osLabel),
+				ViewChrome:infoPair(keyLabel: MonitorLabels:KEY_KERNEL, valEmitter: sysNet:kernelLabel),
+				ViewChrome:infoPair(keyLabel: MonitorLabels:KEY_ARCH, valEmitter: sysNet:archLabel)
 			])
 		);
 		local Node is rightCol: Column(
 			gapPt: 3.0,
 			children: Array([
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_CPU, valEmitter: sysNet:cpuLabel),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_GPU, valEmitter: sysNet:gpuLabel),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_UPTIME, valEmitter: sysNet:uptimeLabel),
-				SystemNetworkView:infoPair(keyLabel: MonitorLabels:KEY_LOAD, valEmitter: sysNet:loadAvgLabel)
+				ViewChrome:infoPair(keyLabel: MonitorLabels:KEY_CPU, valEmitter: sysNet:cpuLabel),
+				ViewChrome:infoPair(keyLabel: MonitorLabels:KEY_GPU, valEmitter: sysNet:gpuLabel),
+				ViewChrome:infoPair(keyLabel: MonitorLabels:KEY_UPTIME, valEmitter: sysNet:uptimeLabel),
+				ViewChrome:infoPair(keyLabel: MonitorLabels:KEY_LOAD, valEmitter: sysNet:loadAvgLabel)
 			])
 		);
 		return GroupBox(
@@ -59,54 +47,33 @@ Class is SystemNetworkView{
 		);
 	}
 
-	local held Function of Node is buildNetworkChartBox(ISystemNetworkCoordinator is sysNet, ChartUiAdapter is charts){
-		local Chart is netChart: (
-			layers: Array([
-				GridLayer(rows: 3, cols: 6, showBackground: true, showBorder: true, showYLabels: true, unitSuffix: MonitorLabels:UNIT_MB_S) as IChartLayer,
-				LineLayer(
-					series: charts:map(source: sysNet:networkSeries, fillAlpha: 0),
-					useSeriesColor: true,
-					fillAlpha: 0,
-					unitSuffix: MonitorLabels:UNIT_MB_S,
-					overlapMode: LineOverlapMode:BLEND
-				) as IChartLayer
-			]),
-			minY: 0.0,
-			maxY: sysNet:networkMaxMb,
-			plotPadLeftPt: 54.0,
-			plotPadRightPt: 8.0,
-			plotPadTopPt: 6.0,
-			plotPadBottomPt: 6.0,
-			minHeightPt: 90.0
+	local held Function of Node is buildIfaceRow(NetInterfaceRow is row){
+		local Node is nameLink: Clickable(
+			compact: true,
+			showChrome: false,
+			padXPt: 0.0,
+			padYPt: 0.0,
+			tooltip: MonitorLabels:TIP_IFACE_OPEN,
+			onClick: row:onSelect(),
+			child: Label(text: row:name(), bold: true, underline: true) as Node
 		);
-		local ChartLegend is netLegend: (items: Array([
-			ChartLegendItem(label: MonitorLabels:RX, color: ChartColor:PASSIVE),
-			ChartLegendItem(label: MonitorLabels:TX, color: ChartColor:ALERT)
-		]));
-		return GroupBox(
-			title: sysNet:networkTitle,
-			titleTrailing: netLegend as Node,
-			paddingPt: 6.0,
-			child: netChart as Node
+		local Node is leader: Line(
+			orientation: 0,
+			thicknessPt: 1.0,
+			style: StrokeStyle:DOTTED
 		);
-	}
-
-	local held Function of Node is buildIfaceCard(NetInterfaceRow is row){
-		return Panel(
-			paddingPt: 6.0,
-			child: Column(
-				gapPt: 2.0,
+		return Padding(
+			left: 4.0, right: 4.0, top: 2.0, bottom: 2.0,
+			child: Row(
+				gapPt: 6.0,
+				crossAlign: Align:CENTER,
+				flexFlags: Array([false, false, false, true, false]),
 				children: Array([
-					Row(
-						gapPt: 8.0,
-						crossAlign: Align:CENTER,
-						children: Array([
-							Label(text: row:name(), bold: true) as Node,
-							Label(text: row:statusText(), muted: true) as Node,
-							Label(text: row:ratesText()) as Node
-						])
-					) as Node,
-					Label(text: row:totalsText(), muted: true) as Node
+					nameLink,
+					Label(text: row:statusText, muted: true) as Node,
+					Label(text: row:ratesText) as Node,
+					leader,
+					Label(text: row:totalsText, muted: true) as Node
 				])
 			) as Node
 		);
@@ -120,8 +87,8 @@ Class is SystemNetworkView{
 	held Function of Node is build(ISystemNetworkCoordinator is sysNet, ChartUiAdapter is charts){
 		local ListColumn of NetInterfaceRow is ifaceCol: (
 			items: sysNet:interfaces,
-			gapPt: 6.0,
-			itemBuilder: SystemNetworkView:buildIfaceCard
+			gapPt: 2.0,
+			itemBuilder: SystemNetworkView:buildIfaceRow
 		);
 		local Node is ifaceScroll: ScrollView(
 			child: Padding(all: 4.0, child: ifaceCol as Node),
@@ -140,13 +107,29 @@ Class is SystemNetworkView{
 				flexFlags: Array([false, true, true]),
 				children: Array([
 					SystemNetworkView:buildHostBox(sysNet: sysNet),
-					SystemNetworkView:buildNetworkChartBox(sysNet: sysNet, charts: charts),
+					NetworkChartBox:build(
+						title: sysNet:networkTitle,
+						series: sysNet:networkSeries,
+						maxMb: sysNet:networkMaxMb,
+						charts: charts
+					),
 					ifaceBox
 				])
 			) as Node
 		);
+		local IChartWindowCoordinator is win: sysNet:windowControl();
+		local Node is winBtn: WindowControlChrome:build(
+			label: win:windowLabel,
+			input: win:windowInput,
+			open: win:windowPopoverOpen,
+			onToggle: win:toggleWindowPopover,
+			onChange: win:onWindowInputChange,
+			onSubmit: win:applyWindowSeconds,
+			onApply: win:applyPendingWindowSeconds
+		);
 		local Node is footer: Bar(
 			leftText: sysNet:footerSummary,
+			rightWidgets: Array([winBtn]),
 			drawTopBorder: true,
 			drawBottomBorder: false
 		);

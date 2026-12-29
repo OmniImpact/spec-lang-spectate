@@ -35,14 +35,6 @@ Class of IIconProvider is IconCatalog{
 
 	## Returns the cached SVG markup for process control [action].
 	replace Function of String is forProcessAction(ProcessAction is action){
-		local String is path: match(on: action, when: [
-			ProcessAction:PAUSE:     { MonitorIcons:PAUSE },
-			ProcessAction:RESUME:    { MonitorIcons:RESUME },
-			ProcessAction:TERMINATE: { MonitorIcons:STOP },
-			ProcessAction:INTERRUPT: { MonitorIcons:INTERRUPT },
-			ProcessAction:HANGUP:    { MonitorIcons:RELOAD },
-			ProcessAction:KILL:      { MonitorIcons:KILL }
-		]);
-		return cache:get(key: path, default: '');
+		return cache:get(key: MonitorIcons:pathForProcessAction(action: action), default: '');
 	}
 }

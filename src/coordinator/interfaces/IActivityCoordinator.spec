@@ -37,6 +37,15 @@ Interface is IActivityCoordinator{
 	## Emits the formatted live CPU frequency label (e.g. `'3.4 GHz'`), falling back to `'Temperature'`.
 	TextEmitter is cpuFreqLabel;
 
+	## Emits the current GPU temperature in °C (for arc fill and thresholds).
+	FloatEmitter is gpuTempC;
+
+	## Emits the formatted GPU temperature label with unit (e.g. `'52.0°C'` or `'125.6°F'`).
+	TextEmitter is gpuTempLabel;
+
+	## Emits the formatted live GPU clock frequency label (e.g. `'1.80 GHz'`), falling back to `'Temperature'`.
+	TextEmitter is gpuFreqLabel;
+
 	## Emits whether the Swap usage arc gauge is visible beside the Memory chart.
 	BoolEmitter is showSwap;
 
@@ -79,7 +88,10 @@ Interface is IActivityCoordinator{
 	## Emits the memory chart upper Y bound in GB (minimum `1.0`).
 	FloatEmitter is memoryMaxGb;
 
-	## Emits the GPU usage chart title including GPU model name.
+	## Emits the unified GPU group title (GPU model name, or `'GPU'` fallback).
+	TextEmitter is gpuTitle;
+
+	## Emits the GPU usage sub-chart title.
 	TextEmitter is gpuUsageTitle;
 
 	## Emits the GPU memory chart title including total VRAM size.
@@ -115,7 +127,7 @@ Interface is IActivityCoordinator{
 	## Toggles the per-core bar chart in the bottom third of the CPU chart area.
 	Function is toggleCoreBars();
 
-	## Toggles the CPU temperature arc gauge visibility.
+	## Toggles the CPU and GPU temperature/speed arc gauge visibility.
 	Function is toggleCpuTemp();
 
 	## Toggles the CPU temperature display unit between Celsius and Fahrenheit.

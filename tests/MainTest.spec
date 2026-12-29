@@ -17,7 +17,7 @@ Class of SpecUnitTest is MainTest{
 		['specLangSpectate', 'adapter', [ChartUiAdapter, ProcessUiAdapter, ThemeMapper]],
 		['specLangSpectate', 'coordinator', [
 			ActivityCoordinator, DiskCoordinator, MiniMonitorCoordinator, MiniMonitorManager,
-			ProcessCoordinator, ShellCoordinator, ShortcutRouter, SystemNetworkCoordinator
+			NetMiniMonitorCoordinator, ProcessCoordinator, ShellCoordinator, ShortcutRouter, SystemNetworkCoordinator
 		]],
 		['specLangSpectate', 'model', [
 			AppSettingsDoc, AppTheme, ChartSeriesData, ChartSeriesRole, CoreCpuSnapshot, DiskIoRow,
@@ -260,10 +260,10 @@ Class of SpecUnitTest is MainTest{
 			icons: FakeIcons(),
 			navigator: FakeNavigator()
 		);
-		Assert:isTrue(proc:canPause());
-		Assert:isTrue(proc:canResume());
-		Assert:isTrue(proc:canKill());
-		Assert:isFalse(proc:canTerminate());
+		Assert:isTrue(proc:actions():canPause());
+		Assert:isTrue(proc:actions():canResume());
+		Assert:isTrue(proc:actions():canKill());
+		Assert:isFalse(proc:actions():canTerminate());
 
 		proc:killSelected();
 		Assert:isFalse(proc:confirmVisible:current());
@@ -378,9 +378,11 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualInt(0, act:gpuMemorySeries:current():length());
 		act:applyMemorySnapshot(snap: MemoryStats(totalKb: 10000, freeKb: 4000, availableKb: 6000, buffersKb: 1000, cachedKb: 2000));
 		Assert:areEqualInt(3, act:memorySeries:current():length());
-		act:applyGpuSnapshot(snap: GpuStats(present: true, usagePct: 42.0, vramUsedBytes: 1024, vramTotalBytes: 4096));
+		act:applyGpuSnapshot(snap: GpuStats(present: true, usagePct: 42.0, vramUsedBytes: 1024, vramTotalBytes: 4096, tempC: 54.0, clockMhz: 1800));
 		Assert:areEqualInt(1, act:gpuUsageSeries:current():length());
 		Assert:areEqualInt(1, act:gpuMemorySeries:current():length());
+		Assert:areEqualString('54.0°C', act:gpuTempLabel:current());
+		Assert:areEqualString('1.80 GHz', act:gpuFreqLabel:current());
 	}
 
 	Function is testCpuTempToggleAndUnit(){
@@ -434,7 +436,8 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualString('45s', act:cpuWindowLabel:current());
 		Assert:isTrue(act:showCoreBars:current());
 		Assert:areEqualString('TestOS 1.0', act:cpuSummary:current());
-		Assert:areEqualString('GPU Usage · TestGPU', act:gpuUsageTitle:current());
+		Assert:areEqualString('TestGPU', act:gpuTitle:current());
+		Assert:areEqualString('GPU Usage', act:gpuUsageTitle:current());
 	}
 
 	Function is testDiskSnapshotGroupingAndDeltas(){
@@ -457,11 +460,11 @@ Class of SpecUnitTest is MainTest{
 		Assert:areEqualInt(1, vols:length());
 		local DiskVolumeRow is v0: vols:get(index: 0, default: DiskVolumeRow());
 		Assert:areEqualString('/', v0:mount());
-		Assert:areEqualString('/dev/nvme0n1p2 · ext4', v0:subtitle());
-		Assert:areEqualString('50.0 GB / 100.0 GB · 50.0 GB free', v0:usageText());
-		Assert:isTrue(v0:hasIo());
-		Assert:areEqualString('nvme0n1', v0:ioDevice());
-		Assert:areEqualString('R 10.0 MB/s · W 5.0 MB/s · 30 IOPS', v0:ioRatesText());
+		Assert:areEqualString('/dev/nvme0n1p2 · ext4', v0:subtitle:current());
+		Assert:areEqualString('50.0 GB / 100.0 GB · 50.0 GB free', v0:usageText:current());
+		Assert:isTrue(v0:hasIo:current());
+		Assert:areEqualString('nvme0n1', v0:ioDevice:current());
+		Assert:areEqualString('R 10.0 MB/s · W 5.0 MB/s · 30 IOPS', v0:ioRatesText:current());
 		local [DiskIoRow] is other: disk:unmatchedIo:current();
 		Assert:areEqualInt(1, other:length());
 		Assert:areEqualString('sda', other:get(index: 0, default: DiskIoRow()):device());
@@ -479,7 +482,7 @@ Class of SpecUnitTest is MainTest{
 		local DiskCoordinator is noIo: (diskProvider: FakeDiskProvider(hasIo: false, partitions: twoParts), clock: FakeClock());
 		Assert:isFalse(noIo:hasUnmatchedIo:current());
 		Assert:areEqualInt(2, noIo:volumes:current():length());
-		Assert:isFalse(noIo:volumes:current():get(index: 0, default: DiskVolumeRow()):hasIo());
+		Assert:isFalse(noIo:volumes:current():get(index: 0, default: DiskVolumeRow()):hasIo:current());
 		Assert:isTrue(noIo:summary:current():startsWith(prefix: '2 volumes'));
 
 		local DiskCoordinator is wrapDisk: (diskProvider: FakeDiskProvider(hasIo: true, partitions: twoParts), clock: FakeClock());
@@ -494,9 +497,9 @@ Class of SpecUnitTest is MainTest{
 			sampledAtMs: 2000
 		));
 		local DiskVolumeRow is v0: wrapDisk:volumes:current():get(index: 0, default: DiskVolumeRow());
-		Assert:isTrue(v0:hasIo());
-		Assert:areEqualString('R 0.0 MB/s · W 0.0 MB/s · 0 IOPS', v0:ioRatesText());
-		Assert:isTrue(v0:ioActivityRatio() <= 1.0);
+		Assert:isTrue(v0:hasIo:current());
+		Assert:areEqualString('R 0.0 MB/s · W 0.0 MB/s · 0 IOPS', v0:ioRatesText:current());
+		Assert:isTrue(v0:ioActivityRatio:current() <= 1.0);
 	}
 
 	Function is testProcessFilter(){
@@ -548,10 +551,10 @@ Class of SpecUnitTest is MainTest{
 			icons: FakeIcons(),
 			navigator: FakeNavigator()
 		);
-		Assert:isTrue(proc:canPause());
-		Assert:isTrue(proc:canKill());
-		Assert:isFalse(proc:canReload());
-		Assert:isFalse(proc:canTerminate());
+		Assert:isTrue(proc:actions():canPause());
+		Assert:isTrue(proc:actions():canKill());
+		Assert:isFalse(proc:actions():canReload());
+		Assert:isFalse(proc:actions():canTerminate());
 
 		proc:onGridKeySelect(key: '42');
 		proc:pauseSelected();
@@ -674,8 +677,8 @@ Class of SpecUnitTest is MainTest{
 		Assert:isTrue(sn:networkMaxMb:current() >= 2.0);
 		local [NetInterfaceRow] is rows: sn:interfaces:current();
 		Assert:areEqualInt(1, rows:length());
-		Assert:areEqualString('Up · 1000 Mbps', rows:get(index: 0, default: NetInterfaceRow()):statusText());
-		Assert:areEqualString('RX 2.0 MB/s · TX 1.0 MB/s', rows:get(index: 0, default: NetInterfaceRow()):ratesText());
+		Assert:areEqualString('Up · 1000 Mbps', rows:get(index: 0, default: NetInterfaceRow()):statusText:current());
+		Assert:areEqualString('RX 2.0 MB/s · TX 1.0 MB/s', rows:get(index: 0, default: NetInterfaceRow()):ratesText:current());
 		Assert:isTrue(sn:footerSummary:current():startsWith(prefix: '1 interface'));
 	}
 
@@ -775,15 +778,15 @@ Class of SpecUnitTest is MainTest{
 		local [MiniProcessCardRow] is cards: mini:detailCards:current();
 		Assert:areEqualInt(3, cards:length());
 		Assert:areEqualInt(1, cards:get(index: 0, default: MiniProcessCardRow()):pid());
-		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):selected());
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):selected:current());
 		Assert:areEqualInt(5, cards:get(index: 1, default: MiniProcessCardRow()):pid());
 		Assert:areEqualInt(12, cards:get(index: 2, default: MiniProcessCardRow()):pid());
-		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line1():contains(needle: 'Handles: 42'));
-		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line2():contains(needle: 'Children: 2'));
-		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line3():contains(needle: 'Path:'));
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line1:current():contains(needle: 'Handles: 42'));
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line2:current():contains(needle: 'Children: 2'));
+		Assert:isTrue(cards:get(index: 0, default: MiniProcessCardRow()):line3:current():contains(needle: 'Path:'));
 		local Function is selFn: cards:get(index: 1, default: MiniProcessCardRow()):onSelect();
 		selFn();
-		Assert:isTrue(mini:detailCards:current():get(index: 1, default: MiniProcessCardRow()):selected());
+		Assert:isTrue(mini:detailCards:current():get(index: 1, default: MiniProcessCardRow()):selected:current());
 		mini:terminateProcess();
 		Assert:areEqualInt(5, prov:lastActionPid);
 		local ProcessDetailSnapshot is nextRoot: (
@@ -839,6 +842,51 @@ Class of SpecUnitTest is MainTest{
 		mgr:onRefreshMsChanged(ms: 500);
 		mgr:unregister(key: 'p:10');
 		Assert:areEqualInt(0, mgr:sampleOpen(workerProvider: prov, workerClock: clk):length());
+		mgr:openInterfaceMonitor(name: 'enp5s0');
+		Assert:areEqualString('n:enp5s0', winPort:openedNetKey);
+		mgr:unregister(key: 'n:enp5s0');
+	}
+
+	## Verifies [NetMiniMonitorCoordinator] rates, metadata fields, pin, opacity, and chart series.
+	Function is testNetMiniMonitorCoordinator(){
+		local FakeMiniWindowPort is winPort: ();
+		local NetMiniMonitorCoordinator is net: (
+			windowKey: 'n:eth0',
+			ifaceName: 'eth0',
+			icons: FakeIcons(),
+			windowPort: winPort
+		);
+		Assert:areEqualString('eth0', net:windowTitle());
+		net:applyStats(
+			st: NetInterfaceStats(
+				name: 'eth0', rxBytes: 10 * 1048576, txBytes: 4 * 1048576, isUp: true, speedMbps: 1000,
+				rxPackets: 100, txPackets: 50, rxErrors: 1, txErrors: 2, rxDrops: 3, txDrops: 4,
+				mac: 'aa:bb:cc:dd:ee:ff', ipv4: '192.168.1.10', ipv6: 'fe80::1'
+			),
+			sampledAtMs: 1000
+		);
+		net:applyStats(
+			st: NetInterfaceStats(
+				name: 'eth0', rxBytes: 12 * 1048576, txBytes: 5 * 1048576, isUp: true, speedMbps: 1000,
+				rxPackets: 120, txPackets: 60, rxErrors: 1, txErrors: 2, rxDrops: 3, txDrops: 4,
+				mac: 'aa:bb:cc:dd:ee:ff', ipv4: '192.168.1.10', ipv6: 'fe80::1'
+			),
+			sampledAtMs: 2000
+		);
+		Assert:areEqualString('RX 2.0 MB/s · TX 1.0 MB/s', net:ratesTitle:current());
+		Assert:areEqualString('Up', net:statusLabel:current());
+		Assert:areEqualString('1000 Mbps', net:speedLabel:current());
+		Assert:areEqualString('aa:bb:cc:dd:ee:ff', net:macLabel:current());
+		Assert:areEqualString('192.168.1.10', net:ipv4Label:current());
+		Assert:areEqualString('fe80::1', net:ipv6Label:current());
+		Assert:areEqualString('RX 120 · TX 60', net:packetsLabel:current());
+		Assert:areEqualString('Err 1/2 · Drop 3/4', net:errorsDropsLabel:current());
+		Assert:areEqualInt(2, net:trafficSeries:current():length());
+		net:togglePin();
+		Assert:isTrue(winPort:lastPinned);
+		Assert:areEqualString('n:eth0', winPort:lastKey);
+		net:onOpacityChange(pct: 70.0);
+		Assert:areEqualInt(70, winPort:lastOpacity);
 	}
 
 	## Verifies [ShortcutRouter] global Ctrl shortcuts and tab-scoped fallback actions.
@@ -859,12 +907,18 @@ Class of SpecUnitTest is MainTest{
 		local ShortcutRouter is router: (shell: shell, proc: proc, activity: act);
 		Assert:isTrue(router:handleGlobal(key: 51, mods: 2));
 		Assert:areEqualInt(2, shell:selectedTab:current());
+		Assert:isFalse(router:handleGlobal(key: 102, mods: 2));
+		Assert:isFalse(proc:searchFocused:current());
 		Assert:isTrue(router:handleGlobal(key: 98, mods: 2));
 		Assert:isTrue(act:showCoreBars:current());
 		Assert:isTrue(router:handleGlobal(key: 119, mods: 2));
 		Assert:isTrue(act:cpuPopoverOpen:current());
 		Assert:isTrue(router:handleFallback(key: 27));
 		Assert:isFalse(act:cpuPopoverOpen:current());
+		Assert:isTrue(router:handleGlobal(key: 49, mods: 2));
+		Assert:areEqualInt(0, shell:selectedTab:current());
+		Assert:isTrue(router:handleGlobal(key: 102, mods: 2));
+		Assert:isTrue(proc:searchFocused:current());
 	}
 
 	## Verifies typed [AppSettingsDoc] serialization and deserialization defaults via [JsonMapper].
@@ -1011,13 +1065,15 @@ Class of IProcessNavigator is FakeNavigator{
 
 Class of IMiniMonitorWindowPort is FakeMiniWindowPort{
 	replace [String] is namespace: ['specLangSpectate', 'tests'];
-	merge [[String]] is using: [['specLangSpectate', 'coordinator', 'interfaces', [IMiniMonitorCoordinator, IMiniMonitorWindowPort]]];
+	merge [[String]] is using: [['specLangSpectate', 'coordinator', 'interfaces', [IMiniMonitorCoordinator, IMiniMonitorWindowPort, INetMiniMonitorCoordinator]]];
 	String is openedKey: '';
+	String is openedNetKey: '';
 	String is lastKey: '';
 	Boolean is lastPinned: false;
 	Int is lastOpacity: 100;
 	String is closedKey: '';
 	replace Function is openWindow(IMiniMonitorCoordinator is _mini, String is key){ openedKey: key; }
+	replace Function is openNetWindow(INetMiniMonitorCoordinator is _mini, String is key){ openedNetKey: key; }
 	replace Function is setPinned(String is key, Boolean is pinned){ lastKey: key; lastPinned: pinned; }
 	replace Function is setOpacity(String is key, Int is percent){ lastKey: key; lastOpacity: percent; }
 	replace Function is close(String is key){ closedKey: key; }

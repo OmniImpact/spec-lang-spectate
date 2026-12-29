@@ -7,6 +7,7 @@ Interface is ISystemNetworkCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [FloatEmitter, ListEmitter, TextEmitter]],
+		['specLangSpectate', 'coordinator', 'interfaces', IChartWindowCoordinator],
 		['specLangSpectate', 'model', [ChartSeriesData, NetInterfaceRow]]
 	];
 
@@ -48,4 +49,10 @@ Interface is ISystemNetworkCoordinator{
 
 	## Emits the footer summary text (interface count and cumulative RX/TX totals).
 	TextEmitter is footerSummary;
+
+	## Opens a per-interface mini-monitor window for [name].
+	Function is onInterfaceOpen(String is name);
+
+	## Returns the time-window controller bound by the System & Network footer bar.
+	Function of IChartWindowCoordinator is windowControl();
 }

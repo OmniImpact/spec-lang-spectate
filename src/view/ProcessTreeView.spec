@@ -7,12 +7,12 @@ Class is ProcessTreeView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Column, Node, ZStack]],
+		['base', 'suit', 'layout', Node],
 		['base', 'wardrobe', TreeView],
 		['specLangSpectate', 'adapter', ProcessUiAdapter],
 		['specLangSpectate', 'coordinator', 'interfaces', IProcessCoordinator],
 		['specLangSpectate', 'util', MonitorLabels],
-		['specLangSpectate', 'view', [ProcessConfirmOverlay, ProcessFooterView]]
+		['specLangSpectate', 'view', ProcessFooterView]
 	];
 
 	## Returns the Process Tree tab page bound declaratively to [proc] and [procUi].
@@ -36,19 +36,6 @@ Class is ProcessTreeView{
 			onLeafClick: procUi:onTreeOpen,
 			onBadgeClick: procUi:onTreeBadgeClick
 		);
-		local Node is stacked: ZStack(
-			children: Array([
-				tree,
-				ProcessConfirmOverlay:build(proc: proc, procUi: procUi)
-			])
-		);
-		return Column(
-			flexFlags: Array([true, false, false]),
-			children: Array([
-				stacked,
-				ProcessFooterView:summaryBar(proc: proc),
-				ProcessFooterView:actionBar(proc: proc)
-			])
-		);
+		return ProcessFooterView:wrapPage(proc: proc, procUi: procUi, content: tree);
 	}
 }

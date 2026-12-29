@@ -33,7 +33,11 @@ Class is ShortcutRouter{
 			shell:toggleTheme();
 			return true;
 		}
-		if { shell:activeTab() == MonitorTab:ACTIVITY_MONITOR } then {
+		local MonitorTab is tab: shell:activeTab();
+		if { tab == MonitorTab:PROCESS_TREE || tab == MonitorTab:PROCESS_GRID } then {
+			if { key == 102 || key == 70 } then { proc:focusSearch(); return true; }
+		}
+		if { tab == MonitorTab:ACTIVITY_MONITOR } then {
 			if { key == 98 || key == 66 } then { activity:toggleCoreBars(); return true; }
 			if { key == 116 || key == 84 } then { activity:toggleCpuTemp(); return true; }
 			if { key == 115 || key == 83 } then { activity:toggleSwap(); return true; }

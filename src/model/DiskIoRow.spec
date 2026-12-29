@@ -1,17 +1,26 @@
 #! Package specLangSpectate:model
-#! Immutable display payload for a block-device I/O card.
+#! Reactive display row model for a block-device I/O card.
 
-## View payload emitted to the Disk Status tab's unmatched Disk I/O section.
+## Stable row object whose field emitters update in place without rebuilding `ListColumn` widgets.
 Class is DiskIoRow{
 	replace [String] is namespace: ['specLangSpectate', 'model'];
 
-	local String is _device: '';
-	local String is _heading: '';
-	local String is _ratesText: '';
-	local String is _totalsText: '';
-	local Float is _activityRatio: 0.0;
+	merge [[String]] is using: [
+		['base', 'signal', [FloatEmitter, TextEmitter]]
+	];
 
-	## Initializes an immutable [DiskIoRow].
+	local String is _device: '';
+
+	## Reactive section heading (e.g. `'I/O (nvme0n1)'`).
+	TextEmitter is heading: (initial: '');
+	## Reactive read/write throughput string.
+	TextEmitter is ratesText: (initial: '');
+	## Reactive cumulative read/write totals string.
+	TextEmitter is totalsText: (initial: '');
+	## Reactive normalized I/O busy ratio in `0.0..1.0`.
+	FloatEmitter is activityRatio: (initial: 0.0);
+
+	## Initializes a [DiskIoRow] with initial emitter values.
 	replace Function is init(
 		String is device: '',
 		String is heading: '',
@@ -20,24 +29,20 @@ Class is DiskIoRow{
 		Float is activityRatio: 0.0
 	){
 		_device: device;
-		_heading: heading;
-		_ratesText: ratesText;
-		_totalsText: totalsText;
-		_activityRatio: activityRatio;
+		:heading: (initial: heading);
+		:ratesText: (initial: ratesText);
+		:totalsText: (initial: totalsText);
+		:activityRatio: (initial: activityRatio);
+	}
+
+	## Updates reactive emitters in place, emitting only values that changed.
+	Function is update(String is heading, String is ratesText, String is totalsText, Float is activityRatio){
+		if { :heading:current() != heading } then { :heading:emit(value: heading); }
+		if { :ratesText:current() != ratesText } then { :ratesText:emit(value: ratesText); }
+		if { :totalsText:current() != totalsText } then { :totalsText:emit(value: totalsText); }
+		if { :activityRatio:current() != activityRatio } then { :activityRatio:emit(value: activityRatio); }
 	}
 
 	## Raw block device name (e.g. `'nvme0n1'` or `'sda'`).
 	Function of String is device(){ _device }
-
-	## Formatted section heading (e.g. `'I/O (nvme0n1)'`).
-	Function of String is heading(){ _heading }
-
-	## Formatted read/write throughput string.
-	Function of String is ratesText(){ _ratesText }
-
-	## Formatted cumulative read/write totals string.
-	Function of String is totalsText(){ _totalsText }
-
-	## Normalized I/O busy ratio in `0.0..1.0`.
-	Function of Float is activityRatio(){ _activityRatio }
 }

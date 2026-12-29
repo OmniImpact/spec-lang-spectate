@@ -8,10 +8,11 @@ Class is ProcessFooterView{
 	merge [[String]] is using: [
 		['base', 'stitch', [Bar, Label, SelectDropdown, TextInput]],
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', Node],
-		['specLangSpectate', 'coordinator', 'interfaces', IProcessCoordinator],
+		['base', 'suit', 'layout', [Column, Node, ZStack]],
+		['specLangSpectate', 'adapter', ProcessUiAdapter],
+		['specLangSpectate', 'coordinator', 'interfaces', [IProcessActionCapabilities, IProcessCoordinator]],
 		['specLangSpectate', 'util', MonitorLabels],
-		['specLangSpectate', 'view', IconButton]
+		['specLangSpectate', 'view', [IconButton, ProcessConfirmOverlay]]
 	];
 
 	## Returns the statistics, User/System filter dropdown, and fuzzy search [Bar].
@@ -33,6 +34,7 @@ Class is ProcessFooterView{
 			rightWidgets: Array([
 				TextInput(
 					text: proc:searchQuery,
+					focused: proc:searchFocused,
 					placeholder: MonitorLabels:FILTER_PLACEHOLDER,
 					clearable: true,
 					minWidthPt: 100.0,
@@ -52,53 +54,72 @@ Class is ProcessFooterView{
 	## @param proc: Process coordination contract supplying OS action visibility, icons, and intents.
 	## @return: Declarative action [Bar] node.
 	held Function of Node is actionBar(IProcessCoordinator is proc){
+		local IProcessActionCapabilities is acts: proc:actions();
 		return Bar(
 			centerWidgets: Array([
 				IconButton:make(
-					svg: proc:pauseIcon(),
+					svg: acts:pauseIcon(),
 					label: MonitorLabels:PAUSE,
 					tooltip: MonitorLabels:PAUSE,
-					visible: proc:canPause(),
+					visible: acts:canPause(),
 					onClick: proc:pauseSelected
 				),
 				IconButton:make(
-					svg: proc:resumeIcon(),
+					svg: acts:resumeIcon(),
 					label: MonitorLabels:RESUME,
 					tooltip: MonitorLabels:RESUME,
-					visible: proc:canResume(),
+					visible: acts:canResume(),
 					onClick: proc:resumeSelected
 				),
 				IconButton:make(
-					svg: proc:interruptIcon(),
+					svg: acts:interruptIcon(),
 					label: MonitorLabels:INTERRUPT,
 					tooltip: MonitorLabels:INTERRUPT,
-					visible: proc:canInterrupt(),
+					visible: acts:canInterrupt(),
 					onClick: proc:interruptSelected
 				),
 				IconButton:make(
-					svg: proc:reloadIcon(),
+					svg: acts:reloadIcon(),
 					label: MonitorLabels:RELOAD,
 					tooltip: MonitorLabels:RELOAD,
-					visible: proc:canReload(),
+					visible: acts:canReload(),
 					onClick: proc:reloadSelected
 				),
 				IconButton:make(
-					svg: proc:terminateIcon(),
+					svg: acts:terminateIcon(),
 					label: MonitorLabels:TERMINATE,
 					tooltip: MonitorLabels:TERMINATE,
-					visible: proc:canTerminate(),
+					visible: acts:canTerminate(),
 					onClick: proc:terminateSelected
 				),
 				IconButton:make(
-					svg: proc:killIcon(),
+					svg: acts:killIcon(),
 					label: MonitorLabels:KILL,
 					tooltip: MonitorLabels:KILL,
-					visible: proc:canKill(),
+					visible: acts:canKill(),
 					onClick: proc:killSelected
 				)
 			]),
 			drawTopBorder: true,
 			drawBottomBorder: false
+		);
+	}
+
+	## Wraps [content] with the confirmation overlay, summary bar, and action bar shared by process tabs.
+	held Function of Node is wrapPage(IProcessCoordinator is proc, ProcessUiAdapter is procUi, Node is content){
+		local Node is stacked: ZStack(
+			children: Array([
+				content,
+				ProcessConfirmOverlay:build(proc: proc, procUi: procUi)
+			])
+		);
+		return Column(
+			flexFlags: Array([true, false, false]),
+			children: Array([
+				stacked,
+				ProcessFooterView:summaryBar(proc: proc),
+				ProcessFooterView:actionBar(proc: proc)
+			])
 		);
 	}
 }

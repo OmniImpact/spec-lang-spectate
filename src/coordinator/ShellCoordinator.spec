@@ -49,8 +49,8 @@ Class of IShellCoordinator is ShellCoordinator{
 
 	local held Function of String is hintForTab(MonitorTab is tab){
 		return match(on: tab, when: [
-			MonitorTab:PROCESS_TREE:     { 'Del Terminate · Esc Cancel · Ctrl+1–5 Tabs' },
-			MonitorTab:PROCESS_GRID:     { 'Del Terminate · Esc Cancel · Ctrl+1–5 Tabs' },
+			MonitorTab:PROCESS_TREE:     { 'Ctrl+F Filter · Del Terminate · Esc Cancel' },
+			MonitorTab:PROCESS_GRID:     { 'Ctrl+F Filter · Del Terminate · Esc Cancel' },
 			MonitorTab:ACTIVITY_MONITOR: { 'Ctrl+B Cores · Ctrl+T Temp · Ctrl+S Swap' },
 			MonitorTab:DISK_STATUS:      { 'Ctrl+1–5 Tabs · Ctrl+D Theme' },
 			MonitorTab:SYSTEM_NETWORK:   { 'Ctrl+1–5 Tabs · Ctrl+D Theme' }

@@ -10,7 +10,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		['base', 'struct', Array],
 		['base', 'sys', [ProcessAction, ProcessInfo]],
 		['specLangSpectate', 'coordinator', [ProcessActionCapabilities]],
-		['specLangSpectate', 'coordinator', 'interfaces', [IClock, IIconProvider, IProcessCoordinator, IProcessNavigator, IProcessProvider]],
+		['specLangSpectate', 'coordinator', 'interfaces', [IClock, IIconProvider, IProcessActionCapabilities, IProcessCoordinator, IProcessNavigator, IProcessProvider]],
 		['specLangSpectate', 'model', [NoticeKind, ProcessGridRow, ProcessSnapshot, ProcessTreeRow]],
 		['specLangSpectate', 'util', [CpuLoadLevel, FormatUtil, MetricMath, MonitorLabels, ProcessActionMeta, ProcessFilter, ProcessMatcher, ProcessTreeBuilder]]
 	];
@@ -33,6 +33,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 	replace StringListEmitter is processFilterOptions: (initial: filterLabels);
 	replace IntEmitter is processFilterIndex: (initial: defaultFilterIndex);
 	replace TextEmitter is searchQuery: (initial: '');
+	replace BoolEmitter is searchFocused: (initial: false);
 	replace IntEmitter is selectedPid: (initial: -1);
 	replace BoolEmitter is confirmVisible: (initial: false);
 	replace TextEmitter is confirmTitle: (initial: '');
@@ -160,7 +161,6 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		local [Int] is filteredMemKb: [];
 		local [String: Boolean] is inspectMap: ();
 		local [Int: ProcessInfo] is byPid: ();
-		local [Int: Array of Int] is childrenByPpid: ();
 		local [Int] is allPids: [];
 		local Int is scopeCount: 0;
 		local Int is totalCpuTenths: 0;
@@ -184,15 +184,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 				}
 			}
 		}
-		times filteredProcs:length() { (Int is i)
-			local ProcessInfo is p: filteredProcs:get(index: i);
-			if { p:ppid > 0 && p:ppid != p:pid && byPid:has(key: p:ppid) } then {
-				if { !childrenByPpid:has(key: p:ppid) } then {
-					childrenByPpid:set(key: p:ppid, value: Array());
-				}
-				childrenByPpid:get(key: p:ppid, default: Array()):add(item: p:pid);
-			}
-		}
+		local [Int: Array of Int] is childrenByPpid: ProcessTreeBuilder:buildChildrenMap(procs: filteredProcs, byPid: byPid);
 		local [ProcessTreeRow] is roots: ProcessTreeBuilder:build(procs: filteredProcs, collapsedIds: collapsedIds, inspectableByPid: inspectMap);
 		local [Int: Int] is descByPid: ProcessTreeBuilder:descendantCounts(childrenByPpid: childrenByPpid, allPids: allPids);
 		local [ProcessGridRow] is gridRows: [];
@@ -230,18 +222,7 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		return '';
 	}
 
-	replace Function of Boolean is canPause(){ caps:canPause() }
-	replace Function of Boolean is canResume(){ caps:canResume() }
-	replace Function of Boolean is canInterrupt(){ caps:canInterrupt() }
-	replace Function of Boolean is canReload(){ caps:canReload() }
-	replace Function of Boolean is canTerminate(){ caps:canTerminate() }
-	replace Function of Boolean is canKill(){ caps:canKill() }
-	replace Function of String is pauseIcon(){ caps:pauseIcon() }
-	replace Function of String is resumeIcon(){ caps:resumeIcon() }
-	replace Function of String is interruptIcon(){ caps:interruptIcon() }
-	replace Function of String is reloadIcon(){ caps:reloadIcon() }
-	replace Function of String is terminateIcon(){ caps:terminateIcon() }
-	replace Function of String is killIcon(){ caps:killIcon() }
+	replace Function of IProcessActionCapabilities is actions(){ caps }
 
 	replace Function is onProcessFilterChange(Int is idx){
 		if { idx < 0 || idx >= filterLabels:length() } then { return; }
@@ -253,6 +234,11 @@ Class of IProcessCoordinator is ProcessCoordinator{
 		if { searchQuery:current() == query } then { return; }
 		searchQuery:emit(value: query);
 		emitFiltered();
+	}
+
+	replace Function is focusSearch(){
+		searchFocused:emit(value: false);
+		searchFocused:emit(value: true);
 	}
 
 	replace Function is onTreeNodeToggle(String is id, Boolean is expanded){

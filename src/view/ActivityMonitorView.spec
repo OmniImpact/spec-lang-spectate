@@ -8,60 +8,26 @@ Class is ActivityMonitorView{
 	merge [[String]] is using: [
 		['base', 'chart', [ChartAnnotation, ChartColor, ChartColorRule, ChartLegend, ChartLegendItem, ChartThreshold, IChartLayer]],
 		['base', 'chart', 'layer', 'graph', LineOverlapMode],
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
 		['base', 'stitch', [
-			AnnotationLayer, ArcGaugeLayer, Bar, BarLayer, Button, Chart, Clickable,
-			GridLayer, GroupBox, Label, Line, Panel, StackedLineLayer, TextInput
+			AnnotationLayer, ArcGaugeLayer, Bar, BarLayer, Chart, Clickable,
+			GridLayer, GroupBox, Label, Line, StackedLineLayer
 		]],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
 		['specLangSpectate', 'adapter', ChartUiAdapter],
 		['specLangSpectate', 'coordinator', 'interfaces', IActivityCoordinator],
 		['specLangSpectate', 'util', MonitorLabels],
-		['specLangSpectate', 'view', IconButton]
+		['specLangSpectate', 'view', [IconButton, WindowControlChrome]]
 	];
 
-	local held Function of Node is buildWindowPopover(IActivityCoordinator is activity){
-		local Node is popInput: TextInput(
-			text: activity:cpuWindowInput,
-			placeholder: MonitorLabels:WINDOW_PLACEHOLDER,
-			minWidthPt: 48.0,
-			maxWidthPt: 60.0,
-			heightPt: 18.0,
-			tooltip: MonitorLabels:TIP_WINDOW_INPUT,
-			onChange: activity:onWindowInputChange,
-			onSubmit: activity:applyWindowSeconds
-		);
-		local Node is popApply: Button(
-			label: MonitorLabels:SET,
-			onClick: activity:applyPendingWindowSeconds
-		);
-		local Node is popoverCard: Panel(
-			paddingPt: 5.0,
-			child: Row(
-				gapPt: 4.0,
-				crossAlign: Align:CENTER,
-				children: Array([
-					popInput,
-					Label(text: MonitorLabels:UNIT_SEC_SHORT) as Node,
-					popApply
-				])
-			) as Node
-		);
-		local Node is popRow: Row(
-			visible: activity:cpuPopoverOpen,
-			children: Array([Node(), popoverCard, Node()]),
-			flexFlags: Array([true, false, true])
-		);
-		return Column(
-			flexFlags: Array([true, false]),
-			children: Array([
-				Node(),
-				Padding(bottom: 4.0, child: popRow)
-			])
-		);
-	}
-
-	local held Function of Node is buildTempGauge(IActivityCoordinator is activity){
+	local held Function of Node is buildTempSpeedGauge(
+		BoolEmitter is visible,
+		FloatEmitter is tempC,
+		TextEmitter is tempLabel,
+		TextEmitter is freqLabel,
+		Function is onToggleUnit
+	){
 		local ChartColorRule is tempColorRule: (
 			baseColor: ChartColor:MUTED,
 			thresholds: Array([
@@ -72,10 +38,10 @@ Class is ActivityMonitorView{
 		local Chart is tempGaugeChart: (
 			layers: Array([
 				ArcGaugeLayer(
-					value: activity:cpuTempC,
+					value: tempC,
 					colorRule: tempColorRule,
 					showLabel: false,
-					bottomLabel: activity:cpuFreqLabel,
+					bottomLabel: freqLabel,
 					strokeWidthPt: 8.0,
 					cornerRadiusPt: 2.0
 				) as IChartLayer
@@ -102,14 +68,24 @@ Class is ActivityMonitorView{
 					padXPt: 0.0,
 					padYPt: 0.0,
 					tooltip: MonitorLabels:TIP_TEMP_UNIT,
-					onClick: activity:toggleTempUnit,
-					child: Label(text: activity:cpuTempLabel, sizeMultiplier: 0.88, bold: true) as Node
+					onClick: onToggleUnit,
+					child: Label(text: tempLabel, sizeMultiplier: 0.88, bold: true) as Node
 				) as Node
 			) as Node
 		);
 		return ZStack(
-			visible: activity:showCpuTemp,
+			visible: visible,
 			children: Array([tempGaugeChart as Node, tempUnitBtn])
+		);
+	}
+
+	local held Function of Node is buildTempGauge(IActivityCoordinator is activity){
+		return ActivityMonitorView:buildTempSpeedGauge(
+			visible: activity:showCpuTemp,
+			tempC: activity:cpuTempC,
+			tempLabel: activity:cpuTempLabel,
+			freqLabel: activity:cpuFreqLabel,
+			onToggleUnit: activity:toggleTempUnit
 		);
 	}
 
@@ -310,14 +286,44 @@ Class is ActivityMonitorView{
 			plotPadBottomPt: 6.0,
 			minHeightPt: 56.0
 		);
-		return Row(
-			gapPt: 6.0,
-			flexFlags: Array([true, true]),
+		local Node is usageCol: Column(
+			gapPt: 2.0,
+			flexFlags: Array([true, false]),
 			children: Array([
-				GroupBox(title: activity:gpuUsageTitle, paddingPt: 6.0, child: gpuUsageChart as Node),
-				GroupBox(title: activity:gpuMemoryTitle, paddingPt: 6.0, child: gpuMemChart as Node)
+				gpuUsageChart as Node,
+				Padding(
+					left: 40.0,
+					right: 6.0,
+					child: Center(child: Label(text: activity:gpuUsageTitle, muted: true, sizeMultiplier: 0.85) as Node) as Node
+				) as Node
 			])
 		);
+		local Node is memCol: Column(
+			gapPt: 2.0,
+			flexFlags: Array([true, false]),
+			children: Array([
+				gpuMemChart as Node,
+				Padding(
+					left: 44.0,
+					right: 6.0,
+					child: Center(child: Label(text: activity:gpuMemoryTitle, muted: true, sizeMultiplier: 0.85) as Node) as Node
+				) as Node
+			])
+		);
+		local Node is gpuTempGauge: ActivityMonitorView:buildTempSpeedGauge(
+			visible: activity:showCpuTemp,
+			tempC: activity:gpuTempC,
+			tempLabel: activity:gpuTempLabel,
+			freqLabel: activity:gpuFreqLabel,
+			onToggleUnit: activity:toggleTempUnit
+		);
+		local Node is gpuRow: Row(
+			gapPt: 6.0,
+			crossAlign: Align:CENTER,
+			flexFlags: Array([true, true, false]),
+			children: Array([usageCol, memCol, gpuTempGauge])
+		);
+		return GroupBox(title: activity:gpuTitle, paddingPt: 6.0, child: gpuRow);
 	}
 
 	## Returns the pure declarative Activity Monitor tab page bound to [activity] and [charts].
@@ -341,27 +347,25 @@ Class is ActivityMonitorView{
 				ActivityMonitorView:buildGpuRow(activity: activity, charts: charts, coreColorRule: coreColorRule)
 			])
 		);
-		local Node is chartsArea: ZStack(
-			children: Array([
-				Padding(
-					bottom: 6.0,
-					child: Column(
-						gapPt: 6.0,
-						flexFlags: Array([true, true]),
-						children: Array([
-							ActivityMonitorView:buildCpuBox(activity: activity, charts: charts, coreColorRule: coreColorRule),
-							bottomHalf
-						])
-					) as Node
-				) as Node,
-				ActivityMonitorView:buildWindowPopover(activity: activity)
-			])
+		local Node is chartsArea: Padding(
+			bottom: 6.0,
+			child: Column(
+				gapPt: 6.0,
+				flexFlags: Array([true, true]),
+				children: Array([
+					ActivityMonitorView:buildCpuBox(activity: activity, charts: charts, coreColorRule: coreColorRule),
+					bottomHalf
+				])
+			) as Node
 		);
-		local Node is winBtn: Clickable(
-			compact: true,
-			tooltip: MonitorLabels:TIP_WINDOW_BTN,
-			onClick: activity:toggleWindowPopover,
-			child: Label(text: activity:cpuWindowLabel) as Node
+		local Node is winBtn: WindowControlChrome:build(
+			label: activity:cpuWindowLabel,
+			input: activity:cpuWindowInput,
+			open: activity:cpuPopoverOpen,
+			onToggle: activity:toggleWindowPopover,
+			onChange: activity:onWindowInputChange,
+			onSubmit: activity:applyWindowSeconds,
+			onApply: activity:applyPendingWindowSeconds
 		);
 		local Node is footer: Bar(
 			leftText: activity:cpuSummary,

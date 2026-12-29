@@ -6,11 +6,14 @@ Interface is IMiniMonitorWindowPort{
 	replace [String] is namespace: ['specLangSpectate', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['specLangSpectate', 'coordinator', 'interfaces', IMiniMonitorCoordinator]
+		['specLangSpectate', 'coordinator', 'interfaces', [IMiniMonitorCoordinator, INetMiniMonitorCoordinator]]
 	];
 
-	## Opens a native secondary window bound to [mini] under registry [key].
+	## Opens a native secondary window bound to process [mini] under registry [key].
 	Function is openWindow(IMiniMonitorCoordinator is mini, String is key);
+
+	## Opens a native secondary window bound to network interface [mini] under registry [key].
+	Function is openNetWindow(INetMiniMonitorCoordinator is mini, String is key);
 
 	## Applies borderless always-on-top move-lock state for [key].
 	Function is setPinned(String is key, Boolean is pinned);
