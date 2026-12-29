@@ -28,6 +28,7 @@ Class of IProcessNavigator, INetInterfaceNavigator, IRefreshListener is MiniMoni
 	local [String: NetMiniMonitorCoordinator] is netCoords: ();
 	local SpinLock is keysLock: ();
 	local [String] is openKeys: [];
+	local [String] is openNetKeys: [];
 	local Int is currentRateMs: 1000;
 	local MiniMonitorCoordinator is fallbackCoord;
 	local NetMiniMonitorCoordinator is fallbackNetCoord;
@@ -121,7 +122,26 @@ Class of IProcessNavigator, INetInterfaceNavigator, IRefreshListener is MiniMoni
 			}
 		}
 		netCoords:set(key: key, value: mc);
+		keysLock:lock();
+		openNetKeys:push(item: key);
+		keysLock:unlock();
 		windowPort:openNetWindow(mini: mc, key: key);
+	}
+
+	## Returns `true` when at least one process or group mini-monitor is open (thread-safe).
+	Function of Boolean is hasOpenProcessMonitors(){
+		keysLock:lock();
+		local Boolean is any: openKeys:length() > 0;
+		keysLock:unlock();
+		return any;
+	}
+
+	## Returns `true` when at least one network interface mini-monitor is open (thread-safe).
+	Function of Boolean is hasOpenNetMonitors(){
+		keysLock:lock();
+		local Boolean is any: openNetKeys:length() > 0;
+		keysLock:unlock();
+		return any;
 	}
 
 	## Removes [key] from the active mini-monitor registry and thread-safe sampling list.
@@ -135,6 +155,12 @@ Class of IProcessNavigator, INetInterfaceNavigator, IRefreshListener is MiniMoni
 			if { existing != key } then { nextKeys:push(item: existing); }
 		}
 		openKeys: nextKeys;
+		local [String] is nextNetKeys: [];
+		times openNetKeys:length() { (Int is i)
+			local String is existing: openNetKeys:get(index: i, default: '');
+			if { existing != key } then { nextNetKeys:push(item: existing); }
+		}
+		openNetKeys: nextNetKeys;
 		keysLock:unlock();
 	}
 

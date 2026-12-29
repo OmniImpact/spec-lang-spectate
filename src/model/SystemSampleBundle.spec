@@ -19,6 +19,10 @@ Class is SystemSampleBundle{
 	local Int is _cpuFreqMhz: -1;
 	local NetworkSnapshot is _network: ();
 	local [ProcessDetailSnapshot] is _miniSnapshots: [];
+	local Boolean is _hasProcs: false;
+	local Boolean is _hasDisk: false;
+	local Boolean is _hasActivity: false;
+	local Boolean is _hasNetwork: false;
 
 	## Initializes an immutable [SystemSampleBundle].
 	replace Function is init(
@@ -30,7 +34,11 @@ Class is SystemSampleBundle{
 		Float is cpuTempC: -1.0,
 		Int is cpuFreqMhz: -1,
 		NetworkSnapshot is network: (),
-		[ProcessDetailSnapshot] is miniSnapshots: []
+		[ProcessDetailSnapshot] is miniSnapshots: [],
+		Boolean is hasProcs: true,
+		Boolean is hasDisk: true,
+		Boolean is hasActivity: true,
+		Boolean is hasNetwork: true
 	){
 		_procs: procs;
 		_disk: disk;
@@ -41,6 +49,10 @@ Class is SystemSampleBundle{
 		_cpuFreqMhz: cpuFreqMhz;
 		_network: network;
 		_miniSnapshots: miniSnapshots;
+		_hasProcs: hasProcs;
+		_hasDisk: hasDisk;
+		_hasActivity: hasActivity;
+		_hasNetwork: hasNetwork;
 	}
 
 	## Process snapshot.
@@ -69,4 +81,16 @@ Class is SystemSampleBundle{
 
 	## Per-PID / group snapshots for open mini-monitor windows.
 	Function of [ProcessDetailSnapshot] is miniSnapshots(){ _miniSnapshots }
+
+	## Whether this bundle contains a freshly sampled process snapshot.
+	Function of Boolean is hasProcs(){ _hasProcs }
+
+	## Whether this bundle contains a freshly sampled disk snapshot.
+	Function of Boolean is hasDisk(){ _hasDisk }
+
+	## Whether this bundle contains freshly sampled activity telemetry.
+	Function of Boolean is hasActivity(){ _hasActivity }
+
+	## Whether this bundle contains a freshly sampled network snapshot.
+	Function of Boolean is hasNetwork(){ _hasNetwork }
 }

@@ -17,7 +17,8 @@ Class is Main{
 			ActivityCoordinator, DiskCoordinator, MiniMonitorManager,
 			ProcessCoordinator, ShellCoordinator, ShortcutRouter, SystemNetworkCoordinator
 		]],
-		['specLangSpectate', 'model', [AppTheme, SystemSampleBundle]],
+		['specLangSpectate', 'model', [AppTheme, CoreCpuSnapshot, DiskSnapshot, NetworkSnapshot, ProcessSnapshot, SystemSampleBundle]],
+		['base', 'sys', [GpuStats, MemoryStats]],
 		['specLangSpectate', 'util', [
 			AppConfigStore, IconCatalog, MonitorIcons, MonitorLabels, SystemClock,
 			SystemCoreCpuReader, SystemCpuFreqProvider, SystemCpuTempProvider, SystemDiskProvider,
@@ -35,15 +36,25 @@ Class is Main{
 		SystemNetworkCoordinator is sysNetCoord,
 		MiniMonitorManager is miniMgr
 	){
-		procCoord:applySnapshot(snap: bundle:procs());
-		diskCoord:applySnapshot(snap: bundle:disk());
-		actCoord:applySnapshot(snap: bundle:coreCpu());
-		actCoord:applyMemorySnapshot(snap: bundle:memory());
-		actCoord:applyGpuSnapshot(snap: bundle:gpu());
-		actCoord:applyCpuTempSnapshot(tempC: bundle:cpuTempC());
-		actCoord:applyCpuFreqSnapshot(mhz: bundle:cpuFreqMhz());
-		sysNetCoord:applySnapshot(snap: bundle:network());
-		miniMgr:applySnapshots(snaps: bundle:miniSnapshots());
+		if { bundle:hasProcs() } then {
+			procCoord:applySnapshot(snap: bundle:procs());
+		}
+		if { bundle:hasDisk() } then {
+			diskCoord:applySnapshot(snap: bundle:disk());
+		}
+		if { bundle:hasActivity() } then {
+			actCoord:applySnapshot(snap: bundle:coreCpu());
+			actCoord:applyMemorySnapshot(snap: bundle:memory());
+			actCoord:applyGpuSnapshot(snap: bundle:gpu());
+			actCoord:applyCpuTempSnapshot(tempC: bundle:cpuTempC());
+			actCoord:applyCpuFreqSnapshot(mhz: bundle:cpuFreqMhz());
+		}
+		if { bundle:hasNetwork() } then {
+			sysNetCoord:applySnapshot(snap: bundle:network());
+		}
+		if { bundle:miniSnapshots():length() > 0 || bundle:hasActivity() || bundle:hasNetwork() } then {
+			miniMgr:applySnapshots(snaps: bundle:miniSnapshots());
+		}
 	}
 
 	local held Function is bindInputShortcuts(SuitApp is target, ShortcutRouter is router){
@@ -95,6 +106,7 @@ Class is Main{
 	){
 		local |Int| is activeTimerId: 0;
 		local |Int| is appliedRateMs: shell:refreshRateMs();
+		local |Int| is activeTabAtomic: shell:selectedTab:current();
 		ThreadScope:open(onError: local Function of Boolean(Any is err){
 			Output:line(text: "[spectate] sampler error: {{err}}");
 			return false;
@@ -112,16 +124,41 @@ Class is Main{
 				local Int is prevId: activeTimerId:get();
 				if { prevId > 0 } then { Time:cancelTimer(timerId: prevId); }
 				local Int is nextId: Time:setInterval(scope: scope, ms: ms, count: 0, callback: local Function(){
+					local Int is tabIdx: activeTabAtomic:get();
+					local Boolean is hasProcMini: miniMgr:hasOpenProcessMonitors();
+					local Boolean is hasNetMini: miniMgr:hasOpenNetMonitors();
+					local Boolean is wantProcs: tabIdx == 0 || tabIdx == 1;
+					local Boolean is wantActivity: tabIdx == 2 || hasProcMini;
+					local Boolean is wantDisk: tabIdx == 3;
+					local Boolean is wantNetwork: tabIdx == 4 || hasProcMini || hasNetMini;
+
+					local ProcessSnapshot is procsSnap: if({ wantProcs }, { ProcessCoordinator:sampleSnapshot(provider: procProv, clock: wClock) }, { ProcessSnapshot() });
+					local DiskSnapshot is diskSnap: if({ wantDisk }, { DiskCoordinator:sampleSnapshot(provider: diskProv, clock: wClock) }, { DiskSnapshot() });
+					local CoreCpuSnapshot is cpuSnap: if({ wantActivity }, { cpuProv:sample() }, { CoreCpuSnapshot() });
+					local MemoryStats is memSnap: if({ wantActivity }, { memProv:sample() }, { MemoryStats() });
+					local GpuStats is gpuSnap: if({ wantActivity }, { gpuProv:sample() }, { GpuStats() });
+					local Float is tempVal: if({ wantActivity }, { tempProv:sampleC() }, { -1.0 });
+					local Int is freqVal: if({ wantActivity }, { freqProv:sampleMhz() }, { -1 });
+					local NetworkSnapshot is netSnap: if(
+						{ wantNetwork },
+						{ SystemNetworkCoordinator:sampleSnapshot(provider: netProv, clock: wClock) },
+						{ NetworkSnapshot() }
+					);
+
 					bundleQ:push(item: SystemSampleBundle(
-						procs: ProcessCoordinator:sampleSnapshot(provider: procProv, clock: wClock),
-						disk: DiskCoordinator:sampleSnapshot(provider: diskProv, clock: wClock),
-						coreCpu: cpuProv:sample(),
-						memory: memProv:sample(),
-						gpu: gpuProv:sample(),
-						cpuTempC: tempProv:sampleC(),
-						cpuFreqMhz: freqProv:sampleMhz(),
-						network: SystemNetworkCoordinator:sampleSnapshot(provider: netProv, clock: wClock),
-						miniSnapshots: miniMgr:sampleOpen(workerProvider: procProv, workerClock: wClock)
+						procs: procsSnap,
+						disk: diskSnap,
+						coreCpu: cpuSnap,
+						memory: memSnap,
+						gpu: gpuSnap,
+						cpuTempC: tempVal,
+						cpuFreqMhz: freqVal,
+						network: netSnap,
+						miniSnapshots: if({ hasProcMini }, { miniMgr:sampleOpen(workerProvider: procProv, workerClock: wClock) }, { [] }),
+						hasProcs: wantProcs,
+						hasDisk: wantDisk,
+						hasActivity: wantActivity,
+						hasNetwork: wantNetwork
 					));
 					app:requestUiRedraw();
 				});
@@ -138,6 +175,10 @@ Class is Main{
 			});
 			startTimer(ms: appliedRateMs:get());
 			app:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){
+				local Int is curTab: shell:selectedTab:current();
+				if { curTab != activeTabAtomic:get() } then {
+					activeTabAtomic:set(value: curTab);
+				}
 				local Int is wantMs: shell:refreshRateMs();
 				if { wantMs != appliedRateMs:get() } then {
 					appliedRateMs:set(value: wantMs);
