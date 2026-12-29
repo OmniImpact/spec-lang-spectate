@@ -6,6 +6,20 @@ For the full deep-dive (threading model, reactive data flow, charting & overlap 
 
 ---
 
+## Screenshots
+
+Generated headlessly in pure Spec via `base:suit:SuitSnapshot` and `base:fabric:PngCodec` using mocked telemetry in [tools/GenScreenshots.spec](tools/GenScreenshots.spec).
+
+| Activity Monitor (Dark) | Activity Monitor (Light) | Disk Status |
+| :---: | :---: | :---: |
+| ![Activity Monitor Dark](docs/images/activity-dark.png) | ![Activity Monitor Light](docs/images/activity-light.png) | ![Disk Status](docs/images/disk-dark.png) |
+
+| System & Network | Process Tree | Process Grid |
+| :---: | :---: | :---: |
+| ![System & Network](docs/images/network-dark.png) | ![Process Tree](docs/images/process-tree-dark.png) | ![Process Grid](docs/images/process-grid-dark.png) |
+
+---
+
 ## Highlights
 
 - **Process Tree & Process Grid** — Live parent/child process hierarchy (`autoFitOnResize`) and sortable process table with numeric sort keys, CPU load tint bands (`0.1–2%`, `2–20%`, `20%+`), User/System scope filtering, case-insensitive Levenshtein fuzzy search, and OS-aware process controls (`Pause`, `Resume`, `Interrupt`, `Reload`, `Terminate`, `Kill`) with self-target protection.
@@ -86,6 +100,11 @@ Run from the root of `spec-lang-spectate`:
 
 # Lint all source and test files (0 warnings, 0 notices)
 ../spec-lang/bin/speclint -t src -t tests
+
+# Regenerate mocked README screenshots (requires no display server)
+../spec-lang/bin/spec -i tools/GenScreenshots.spec -s src -s tools \
+  --lib-dir ../spec-lang/stdlib/src --lib-dir ../spec-lang/compiler/src --lib-dir ../spec-lang/tooling/src \
+  -o /tmp/gen-shots && /tmp/gen-shots
 ```
 
 ---

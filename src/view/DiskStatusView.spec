@@ -90,7 +90,7 @@ Class is DiskStatusView{
 			heightPt: 62.0
 		);
 		local ChartLegend is ioLegend: (items: Array([
-			ChartLegendItem(label: MonitorLabels:READ, color: ChartColor:PASSIVE),
+			ChartLegendItem(label: MonitorLabels:READ, color: ChartColor:POSITIVE),
 			ChartLegendItem(label: MonitorLabels:WRITE, color: ChartColor:ALERT)
 		]));
 		local Node is headerRow: Row(
