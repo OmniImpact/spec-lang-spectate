@@ -22,7 +22,7 @@ Class of IShellSettingsStore, IActivitySettingsStore is AppConfigStore{
 		local AppSettingsDoc is doc: ();
 		local String is raw: cfg:loadText();
 		if { raw == '' } then { return doc; }
-		JsonMapper():deserializeInto(text: raw, target: doc, options: JsonMapOptions(strict: false));
+		JsonMapper():deserializeInto(text: raw, target: doc, options: JsonMapOptions(strict: false)) as Void;
 		return doc;
 	}
 
